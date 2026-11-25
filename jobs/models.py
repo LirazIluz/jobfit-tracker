@@ -15,6 +15,9 @@ class Profile(models.Model):
     # My CV as a Word file, used as the template for tailored CVs (stays on this computer)
     cv_template = models.BinaryField(null=True, blank=True)
     cv_template_name = models.CharField(max_length=200, blank=True)
+    # Details for filling application forms (name, email, phone, LinkedIn...).
+    # Stored only in the local database, never in the code or on GitHub.
+    application_info = models.JSONField(default=dict, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     @classmethod

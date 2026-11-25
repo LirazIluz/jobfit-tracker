@@ -67,6 +67,7 @@
         .badge:empty { display: none; }
 
         .box { background: #f4f6fb; padding: 16px; border-radius: 8px; margin-bottom: 20px; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
         .hint { color: #666; font-size: 13px; }
         .warning { color: #a51c1c; font-weight: bold; }
         .score { font-size: 28px; font-weight: bold; color: #2b4eff; margin: 16px 0 4px; }
@@ -216,6 +217,14 @@
             <input type="file" id="template-file" accept=".docx">
             <button id="upload-template-btn">Upload Word template</button>
             <p id="template-message"></p>
+        </div>
+        <div class="box">
+            <h2>Details for application forms</h2>
+            <p class="hint">The browser extension fills these in application forms ("✍️ Fill application form").
+               They are saved only in your local database - not in the code and not on GitHub.</p>
+            <div class="form-grid" id="application-fields"></div>
+            <button id="save-info-btn">Save details</button>
+            <p id="info-message"></p>
         </div>
     </section>
 </div>
@@ -811,6 +820,49 @@
     }
 
     // ---------- MY PROFILE ----------
+    // [field, label, example]
+    const APPLICATION_FIELDS = [
+        ["first_name", "First name", "e.g. Dana"], ["last_name", "Last name", "e.g. Cohen"],
+        ["email", "Email", "e.g. dana@example.com"], ["phone", "Phone", "e.g. 050-1234567"],
+        ["city", "City", "e.g. Haifa"], ["linkedin", "LinkedIn", "https://www.linkedin.com/in/..."],
+        ["github", "GitHub", "https://github.com/..."], ["portfolio", "Website / portfolio", "https://..."],
+        ["university", "University", "e.g. Tel Aviv University"],
+        ["degree", "Degree", "e.g. B.Sc. Computer Science"], ["graduation", "Expected graduation", "e.g. June 2027"],
+        ["gpa", "GPA", "e.g. 88"], ["availability", "Availability", "e.g. 2-3 days a week"],
+    ];
+    for (const [key, label, example] of APPLICATION_FIELDS) {
+        const wrapper = el("div");
+        wrapper.appendChild(el("label", label, "hint"));
+        const input = el("input");
+        input.type = "text";
+        input.id = "info-" + key;
+        input.placeholder = example;
+        wrapper.appendChild(input);
+        document.getElementById("application-fields").appendChild(wrapper);
+    }
+
+    function showApplicationInfo(info) {
+        for (const [key] of APPLICATION_FIELDS) {
+            document.getElementById("info-" + key).value = (info || {})[key] || "";
+        }
+    }
+
+    document.getElementById("save-info-btn").addEventListener("click", async () => {
+        const info = {};
+        for (const [key] of APPLICATION_FIELDS) {
+            info[key] = document.getElementById("info-" + key).value.trim();
+        }
+        const response = await fetch("/api/profile/", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ application_info: info }),
+        });
+        const data = await getJson(response);
+        document.getElementById("info-message").textContent = response.ok
+            ? "Saved! The extension can fill them now." : "Error: " + errorText(data);
+        if (response.ok) showApplicationInfo(data.application_info);
+    });
+
     function showProfile(profile) {
         profileState = profile;
         const box = document.getElementById("profile-skills");
@@ -822,6 +874,7 @@
         document.getElementById("skills-input").value = profile.skills.join(", ");
         document.getElementById("template-message").textContent =
             profile.cv_template_name ? `Template: ${profile.cv_template_name}` : "No Word template yet.";
+        if (profile.application_info) showApplicationInfo(profile.application_info);
         updateChecklist();
     }
 

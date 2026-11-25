@@ -38,6 +38,7 @@ function addTags(parent, label, skills, missing, haveClass) {
 
 async function analyzeCurrentPage() {
     const resultDiv = document.getElementById("result");
+    resultDiv.textContent = "Analyzing this page...";
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
     let page;
@@ -109,4 +110,58 @@ document.getElementById("save-btn").addEventListener("click", async () => {
         : "Error: " + Object.values(data).flat().join(" ");
 });
 
-analyzeCurrentPage();
+// ---------- fill an application form ----------
+async function fillApplicationForm() {
+    const resultDiv = document.getElementById("result");
+    document.getElementById("save-box").hidden = true;
+
+    let profile;
+    try {
+        const response = await fetch(`${API}/profile/`);
+        profile = await response.json();
+    } catch (err) {
+        resultDiv.textContent = "Can't reach JobFit. Is the server running? (start.bat)";
+        return;
+    }
+    const info = profile.application_info || {};
+    if (Object.keys(info).length === 0) {
+        resultDiv.textContent = "First add your details in JobFit → My profile → \"Details for application forms\".";
+        return;
+    }
+
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    let injections;
+    try {
+        // allFrames: many company sites show the Greenhouse/Lever form inside a frame
+        injections = await chrome.scripting.executeScript({
+            target: { tabId: tab.id, allFrames: true },
+            func: jobfitFillForm,   // from fill.js
+            args: [info],
+        });
+    } catch (err) {
+        try {
+            injections = await chrome.scripting.executeScript({
+                target: { tabId: tab.id },
+                func: jobfitFillForm,
+                args: [info],
+            });
+        } catch (err2) {
+            resultDiv.textContent = "Can't fill this page (for example, Chrome's own pages).";
+            return;
+        }
+    }
+
+    const filled = injections.flatMap(injection => injection.result || []);
+    resultDiv.textContent = "";
+    if (filled.length === 0) {
+        addParagraph(resultDiv, "Didn't find empty fields that I recognize on this page. " +
+            "Are you on the application form? (Sometimes you need to click \"Apply\" first.)");
+        return;
+    }
+    addParagraph(resultDiv, `✅ Filled ${filled.length} fields: ${filled.join(", ")}.`);
+    addParagraph(resultDiv, "Now check every field, upload your tailored CV, answer the other questions " +
+        "yourself and click Submit.", "hint");
+}
+
+document.getElementById("analyze-btn").addEventListener("click", analyzeCurrentPage);
+document.getElementById("fill-btn").addEventListener("click", fillApplicationForm);

@@ -18,6 +18,7 @@ automates this.
 - **Simple interface** – tabs (New jobs, Analyze a job, My applications, My profile), a getting-started checklist, "NEW" marks on jobs you haven't seen and a city filter
 - **Automatic job feed** – add companies that publish their positions on Greenhouse, Lever or SmartRecruiters (for example Mobileye on Lever, Wix on SmartRecruiters), click "Find new jobs", and JobFit fetches their open positions through the public job-board APIs, keeps only student/intern roles and sorts them by fit. Jobs that the company stopped publishing are marked as closed and removed from the list, and job links go straight to the application form. No copy-paste needed. Can also run as a command: `python manage.py fetch_jobs`
 - **Job from a link** – paste a job link instead of the text: links from Lever, Greenhouse and SmartRecruiters are read through their APIs, other career pages through the JobPosting data they publish for Google (or their visible text). Sites that don't allow it (LinkedIn, Workday) get a message to use the extension
+- **Fill application forms** – save your details once (name, email, phone, LinkedIn, GitHub, university, GPA...) and the extension fills the empty fields it recognizes in an application form. It never submits - you check the form, upload the CV and click Submit
 - **Browser extension** – on any job page (LinkedIn, Workday sites like NVIDIA and Intel, company sites), one click analyzes the page and saves the job
 - **Tailored CV for every job** – upload your regular CV as a Word file once; for any job, one click asks the AI to rewrite only the title and the profile with the job's wording and to reorder the skills. You review and edit the changes, then download a Word file. The code blocks any skill that is not in your original CV
 - **CV upload** – upload your CV (PDF) and an LLM extracts your skills and background into a profile, which all the analyses use. You can review and fix the skills by hand. The PDF itself is not stored.
@@ -30,7 +31,7 @@ automates this.
 - **AI analysis** – an LLM (Google Gemini) reads the posting, understands alternatives ("Java, C++, or C#") and nice-to-have skills, and writes a short fit summary
 - **Auto-fill** – when a job is saved, the score and details from the analysis the user saw are stored; if there was no analysis, they are calculated automatically
 - **Web interface** – paste a job posting, see the fit analysis with colored skill tags, save it, and track all applications in a table
-- **Automated tests** – 76 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, CV tailoring and the apply flow)
+- **Automated tests** – 79 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow)
 
 ## Tech Stack
 
@@ -126,11 +127,16 @@ docker run -p 8000:8000 jobfit-tracker
 1. Run the server (`python manage.py runserver`).
 2. In Chrome, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**
    and choose the `extension` folder of this project.
-3. Open any job posting and click the JobFit icon. For a cleaner analysis, select the job
-   description on the page first.
+3. Open any job posting, click the JobFit icon and then **🔍 Analyze this job**. For a cleaner
+   analysis, select the job description on the page first.
+4. On an application form, click **✍️ Fill application form**. It fills the details from
+   *My profile → Details for application forms*. Check them, upload your CV and submit yourself.
+
+After updating the extension's files, click the reload button (↻) of JobFit in `chrome://extensions`.
 
 The extension reads only the page you are on when you click it (`activeTab`) and talks
-only to the local server (`http://127.0.0.1:8000`).
+only to the local server (`http://127.0.0.1:8000`). It can also fill forms inside
+Greenhouse and Lever frames, which many company career pages embed.
 
 ## Running Tests
 
@@ -260,6 +266,21 @@ For the text itself, many career sites add a JobPosting block (JSON-LD) for Goog
 Jobs, which has the title, company, location and description in a clean format, so
 it is used first. Pages that are built with JavaScript arrive almost empty, so
 instead of analyzing an empty page the user is told to use the extension.
+
+### Filling application forms - but not submitting them
+
+The extension finds each empty text field's name, id, placeholder and label (in English
+and Hebrew) and matches them against rules in a fixed order - "first name" is checked
+before "name", and "email address" before "address". Two things were less obvious:
+
+- Many forms are built with React, which keeps its own copy of each field's value, so
+  `field.value = "..."` shows the text but the form sends an empty field. The extension
+  sets the value through the browser's own setter and sends an `input` event, like typing.
+- Fields that already have a value, dropdowns with search, file uploads and hidden fields
+  are skipped, and the extension never clicks Submit: the user checks every field and
+  answers the legal questions herself.
+
+The personal details are saved only in the local database, not in the code or on GitHub.
 
 ### Preventing XSS in the interface
 

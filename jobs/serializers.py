@@ -29,11 +29,32 @@ class AnalyzeSerializer(serializers.Serializer):
     text = serializers.CharField(style={"base_template": "textarea.html"})
 
 
+# The details the browser extension can fill in application forms
+APPLICATION_FIELDS = [
+    "first_name", "last_name", "email", "phone", "city", "linkedin", "github", "portfolio",
+    "university", "degree", "graduation", "gpa", "availability",
+]
+
+
 class ProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = Profile
-        fields = ["skills", "background", "cv_template_name", "updated_at"]
+        fields = ["skills", "background", "cv_template_name", "application_info", "updated_at"]
         read_only_fields = ["cv_template_name", "updated_at"]
+
+    def validate_application_info(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("application_info must be an object.")
+        unknown = set(value) - set(APPLICATION_FIELDS)
+        if unknown:
+            raise serializers.ValidationError(f"Unknown fields: {', '.join(sorted(unknown))}")
+        cleaned = {}
+        for key, text in value.items():
+            if not isinstance(text, str) or len(text) > 300:
+                raise serializers.ValidationError(f"{key} must be text (up to 300 characters).")
+            if text.strip():
+                cleaned[key] = text.strip()
+        return cleaned
 
     def validate_skills(self, value):
         if not isinstance(value, list):
