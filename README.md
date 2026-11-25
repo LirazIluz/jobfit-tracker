@@ -13,18 +13,28 @@ automates this.
 
 ## Features
 
+- **Ready to apply in one click** – for any job: a tailored CV (PDF when Microsoft Word is installed, otherwise Word), the job saved as "Applied" with the date, and a link to the job page to submit
+- **Follow-up reminders** – applications with no update for 14 days are marked, with a counter on the tab
+- **Simple interface** – tabs (New jobs, Analyze a job, My applications, My profile), a getting-started checklist, "NEW" marks on jobs you haven't seen and a city filter
+- **Automatic job feed** – add companies that publish their positions on Greenhouse, Lever or SmartRecruiters (for example Mobileye on Lever, Wix on SmartRecruiters), click "Find new jobs", and JobFit fetches their open positions through the public job-board APIs, keeps only student/intern roles and sorts them by fit. Jobs that the company stopped publishing are marked as closed and removed from the list, and job links go straight to the application form. No copy-paste needed. Can also run as a command: `python manage.py fetch_jobs`
+- **Job from a link** – paste a job link instead of the text: links from Lever, Greenhouse and SmartRecruiters are read through their APIs, other career pages through the JobPosting data they publish for Google (or their visible text). Sites that don't allow it (LinkedIn, Workday) get a message to use the extension
+- **Browser extension** – on any job page (LinkedIn, Workday sites like NVIDIA and Intel, company sites), one click analyzes the page and saves the job
+- **Tailored CV for every job** – upload your regular CV as a Word file once; for any job, one click asks the AI to rewrite only the title and the profile with the job's wording and to reorder the skills. You review and edit the changes, then download a Word file. The code blocks any skill that is not in your original CV
+- **CV upload** – upload your CV (PDF) and an LLM extracts your skills and background into a profile, which all the analyses use. You can review and fix the skills by hand. The PDF itself is not stored.
 - **Job application tracking** – full CRUD REST API (company, title, status, CV version, notes, etc.)
 - **Duplicate detection** – prevents saving the same job twice (case-insensitive)
 - **Job posting analyzer** – extracts location, job type and required skills from the posting text
-- **Fit score** – calculates how many of the required skills I already have
+- **One "Analyze" button** – tries the AI analysis first and automatically falls back to the regex analysis when the AI is not available, so there is always an answer (the result shows which one was used)
+- **Reliable AI calls** – when Gemini is busy, JobFit waits a little longer before each new attempt and then switches to a second model, and shows a short "try again in a minute" message instead of a raw error
+- **Fit score** – calculates how many of the required skills you already have (based on your profile)
 - **AI analysis** – an LLM (Google Gemini) reads the posting, understands alternatives ("Java, C++, or C#") and nice-to-have skills, and writes a short fit summary
-- **Auto-fill** – when a job is saved with a description, location, job type and fit score are filled automatically
+- **Auto-fill** – when a job is saved, the score and details from the analysis the user saw are stored; if there was no analysis, they are calculated automatically
 - **Web interface** – paste a job posting, see the fit analysis with colored skill tags, save it, and track all applications in a table
-- **Automated tests** – 17 tests with pytest (analyzer + API)
+- **Automated tests** – 76 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, CV tailoring and the apply flow)
 
 ## Tech Stack
 
-Python · Django · Django REST Framework · SQLite · Google Gemini API · pytest · Git · Docker · GitHub Actions · HTML · CSS · JavaScript
+Python · Django · Django REST Framework · SQLite · Google Gemini API · pypdf · python-docx · pytest · Git · Docker · GitHub Actions · HTML · CSS · JavaScript
 
 ## API Endpoints
 
@@ -34,6 +44,18 @@ Python · Django · Django REST Framework · SQLite · Google Gemini API · pyte
 | GET, PUT, PATCH, DELETE | `/api/jobs/<id>/` | View, update or delete a job |
 | POST | `/api/analyze/` | Analyze a job posting (keyword + regex) |
 | POST | `/api/analyze-ai/` | Analyze a job posting with AI (Gemini) |
+| POST | `/api/analyze-smart/` | AI analysis with automatic fallback to regex (used by the web interface) |
+| POST | `/api/fetch-job/` | Read a job posting from its link (`{"url": "..."}`) |
+| GET, POST, DELETE | `/api/companies/` | Companies whose job boards are checked automatically |
+| GET | `/api/found-jobs/` | Student positions found by the feed, sorted by fit |
+| POST | `/api/found-jobs/refresh/` | Check all watched companies for new positions |
+| POST | `/api/found-jobs/<id>/save/` | Move a found job to my applications |
+| PATCH | `/api/found-jobs/<id>/` | Hide a found job (`{"hidden": true}`) |
+| POST | `/api/profile/upload-template/` | Upload my CV as a Word file, used as the template for tailored CVs |
+| POST | `/api/tailor-cv/` | Propose a tailored title, profile and skills order for a job posting |
+| POST | `/api/tailor-cv/download/` | Build the tailored Word file from the approved changes |
+| POST | `/api/profile/upload-cv/` | Upload a CV (PDF, multipart field `cv`) and extract skills with AI |
+| GET, PUT, PATCH | `/api/profile/` | View or edit my skills and background |
 
 ## Example
 
@@ -76,12 +98,39 @@ GEMINI_API_KEY=your_key_here
 
 Then open http://127.0.0.1:8000/
 
+### On Windows: start with a double-click
+
+After the first setup, double-click **`start.bat`** in the project folder: it starts the
+server and opens the browser. Tip: right-click `start.bat` → *Send to* → *Desktop (create shortcut)*.
+
+### Check for new jobs every morning
+
+`fetch_jobs.bat` fetches new student positions from the companies you follow.
+To run it every day at 08:30, open the Command Prompt and run (once):
+
+```
+schtasks /create /tn "JobFit fetch jobs" /tr "C:\path\to\jobfit-tracker\fetch_jobs.bat" /sc daily /st 08:30
+```
+
+The new jobs are waiting (marked "NEW") the next time you open the app.
+
 ## Run with Docker
 
 ```bash
 docker build -t jobfit-tracker .
 docker run -p 8000:8000 jobfit-tracker
 ```
+
+## Browser Extension
+
+1. Run the server (`python manage.py runserver`).
+2. In Chrome, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**
+   and choose the `extension` folder of this project.
+3. Open any job posting and click the JobFit icon. For a cleaner analysis, select the job
+   description on the page first.
+
+The extension reads only the page you are on when you click it (`activeTab`) and talks
+only to the local server (`http://127.0.0.1:8000`).
 
 ## Running Tests
 
@@ -120,9 +169,112 @@ so I improved the prompt: alternatives are returned as one item ("java / c++ / c
 with an explicit example, and related skills are treated as the same
 (git = version control).
 
+### From hardcoded skills to a CV-based profile
+
+At first, my skills were a list written in the code, so the tool only worked for me.
+After feedback on a presentation of the project, I added a CV upload: the text is
+extracted from the PDF (pypdf) and Gemini returns the skills as JSON. Because the AI
+can make mistakes, the user sees the extracted skills and can fix them. For privacy,
+emails and phone numbers are removed before the text is sent to the AI, and
+only the skills and a short summary are saved, not the CV file. The CV text is placed
+between markers in the prompt and the model is told to treat it as data, to reduce
+prompt injection. The tests mock the PDF reader and the AI call, so they run without
+a real PDF or an API key.
+
+### One button instead of two
+
+The interface had two buttons ("Analyze" and "Analyze with AI"), which was confusing.
+One suggestion was to run both and keep the higher score, but that would make the
+results look better than they are. Instead, the server uses the AI first and falls back
+to the regex analysis only when the AI fails (no API key, server busy, timeout) –
+a "graceful degradation" pattern. The result says which analysis was used, and the
+score that is saved in the table is the one the user actually saw.
+
+### Removing the copy-paste
+
+After the presentation, the feedback was that copying every posting into the app is
+too much manual work. Scraping job sites isn't a good solution: LinkedIn blocks it and
+doesn't allow it, and many career sites build the page with JavaScript. Instead:
+
+- **Job feed** – many companies publish their positions through the public APIs of
+  Greenhouse, Lever and SmartRecruiters, which are meant to be read by other sites.
+  SmartRecruiters doesn't send the description in the search results, so it is
+  loaded only for jobs that are new - not for every job on every refresh. The feed uses only
+  the free regex analysis for every new job, and the AI analysis runs only when I open
+  a specific job – to keep the AI costs low.
+- **Browser extension** – for everything else, the extension reads the page I'm
+  already looking at (after I logged in), so it works on any site.
+
+I also tried Workday (NVIDIA, Intel, Marvell, KLA), whose career pages load their
+data from an internal JSON address. It worked in the tests with mocked responses,
+but the real servers answered every request with `429 Too Many Requests` - even the
+first one. Workday blocks requests that don't come from a browser. Making the
+requests look like a browser would mean bypassing a protection the site added on
+purpose, and it would break again with their next update, so I removed it: a Workday
+link now gets a message that points to the extension, and for those companies I use
+Workday's own saved-search email alerts.
+
+I chose not to apply automatically: application forms ask legal questions (export
+control, conflicts of interest) that shouldn't be answered without a person checking,
+and a tailored CV works better than mass applications.
+
+### Tailored CVs without invented skills
+
+The biggest risk in letting an AI rewrite a CV is that it adds skills I don't have.
+A prompt rule ("never add skills") is not enough, so the rules are enforced in code:
+the AI may only change the title, the profile and the *order* of the skills; any
+skill in the new text that doesn't appear in the original CV is flagged and the
+download is refused, and a skills line is accepted only if it contains exactly the
+same items. I always review and can edit the changes before downloading.
+
+### When the AI is busy
+
+Gemini sometimes answers `503 UNAVAILABLE` ("high demand"). Retrying right away
+usually fails again, so `ask_gemini_json` waits 2 seconds and then 4 ("exponential
+backoff"), and if the main model is still busy it tries a second model, which has its
+own capacity. Only busy errors (429/5xx) are retried - a bad API key fails at once,
+because retrying wouldn't help. The interface also disables the download buttons
+until the tailored CV has a title and a profile, so an error can't produce an empty CV.
+
+### Knowing which jobs closed
+
+The job boards only list open jobs, so a job that disappears from a company's list
+was closed. After each refresh, the company's saved jobs that are not in the new
+list are marked as closed - but only if the board answered: when the request fails,
+nothing is closed, because "I couldn't check" is not "it's gone". When a job's link
+changes (for example after I switched Greenhouse links to the direct job page), the
+job is matched by company and title, but only if its old link is gone - a company
+can have two "Software Student" jobs in different cities.
+
+### Reading a job from a link safely (SSRF)
+
+When the server downloads a link the user pasted, the link could point to the
+server's own computer or network - for example `http://127.0.0.1:8000/admin/` or a
+router at `192.168.1.1`. This is called SSRF (Server-Side Request Forgery). Before
+downloading, the code resolves the site's address and allows only public internet
+addresses, and only `http`/`https`. Redirects are followed by hand, and every new
+address is checked again, because a public link could redirect to a private one.
+Pages are also limited in size, and the request has a timeout.
+
+For the text itself, many career sites add a JobPosting block (JSON-LD) for Google
+Jobs, which has the title, company, location and description in a clean format, so
+it is used first. Pages that are built with JavaScript arrive almost empty, so
+instead of analyzing an empty page the user is told to use the extension.
+
+### Preventing XSS in the interface
+
+Results were inserted into the page with `innerHTML`, so text from a job posting,
+the AI or a company name like `<b>Test</b>` would run as HTML. I rebuilt the result
+view and the table with `createElement` and `textContent`, so this text is always
+shown as plain text.
+
 ## Roadmap
 
 - [x] Web interface (HTML/CSS/JavaScript)
 - [x] Docker and GitHub Actions CI
 - [x] AI-based posting analysis (LLM)
+- [x] CV upload and skills extraction
+- [x] Automatic job feed (Greenhouse, Lever, SmartRecruiters) and a browser extension
+- [x] One-click "ready to apply", follow-up reminders and a simpler tabbed interface
+- [ ] Send a daily summary of new jobs by email
 - [ ] Deploy to the cloud

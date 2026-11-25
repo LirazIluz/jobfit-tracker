@@ -2,25 +2,27 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>JobFit Tracker</title>
-        <style>
+    <style>
         body {
             font-family: Arial, sans-serif;
             background: #f4f6fb;
             margin: 0;
-            padding: 40px 16px;
+            padding: 32px 16px;
             color: #222;
         }
         .container {
-            max-width: 800px;
+            max-width: 860px;
             margin: 0 auto;
             background: white;
-            padding: 32px;
+            padding: 28px 32px;
             border-radius: 12px;
             box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
         }
-        h1 { margin-top: 0; color: #2b4eff; }
-        textarea, input {
+        h1 { margin: 0 0 16px; color: #2b4eff; }
+        h2 { margin-top: 0; }
+        textarea, input, select {
             width: 100%;
             box-sizing: border-box;
             padding: 10px;
@@ -30,27 +32,65 @@
             font-family: inherit;
             margin-bottom: 10px;
         }
+        input[type="checkbox"] { width: auto; margin: 0 6px 0 0; }
         button {
             background: #2b4eff;
             color: white;
             border: none;
-            padding: 10px 20px;
+            padding: 10px 18px;
             border-radius: 8px;
             font-size: 14px;
             cursor: pointer;
+            margin: 2px 4px 2px 0;
         }
         button:hover { background: #1a36c7; }
+        button.green { background: #138a36; }
+        button.green:hover { background: #0e6a29; }
+        button:disabled { opacity: 0.45; cursor: not-allowed; }
+        button.light { background: #eef0f8; color: #2b4eff; }
+        button.light:hover { background: #dfe3f5; }
+        .delete-btn { background: none; color: #a51c1c; padding: 4px 8px; }
+        .delete-btn:hover { background: #fde0e0; }
 
-        .score { font-size: 28px; font-weight: bold; color: #2b4eff; margin: 16px 0 4px; }
-        .tag {
-            display: inline-block;
-            padding: 4px 10px;
-            margin: 3px;
-            border-radius: 12px;
-            font-size: 13px;
+        /* Tabs */
+        .tabs { display: flex; gap: 6px; border-bottom: 2px solid #eef0f8; margin-bottom: 20px; flex-wrap: wrap; }
+        .tab {
+            background: none; color: #555; border-radius: 8px 8px 0 0;
+            padding: 10px 14px; margin: 0;
         }
+        .tab:hover { background: #eef0f8; }
+        .tab.active { background: #2b4eff; color: white; }
+        .badge {
+            display: inline-block; min-width: 18px; padding: 1px 6px; margin-left: 4px;
+            border-radius: 10px; background: #e0245e; color: white; font-size: 12px;
+        }
+        .badge:empty { display: none; }
+
+        .box { background: #f4f6fb; padding: 16px; border-radius: 8px; margin-bottom: 20px; }
+        .hint { color: #666; font-size: 13px; }
+        .warning { color: #a51c1c; font-weight: bold; }
+        .score { font-size: 28px; font-weight: bold; color: #2b4eff; margin: 16px 0 4px; }
+        .summary { background: #f4f6fb; padding: 12px; border-radius: 8px; }
+        .tag { display: inline-block; padding: 4px 10px; margin: 3px; border-radius: 12px; font-size: 13px; }
         .have    { background: #d4f5dd; color: #136c2e; }
         .missing { background: #fde0e0; color: #a51c1c; }
+        .nice    { background: #e8e4fb; color: #4b2a9a; }
+        .new     { background: #e0245e; color: white; font-weight: bold; }
+        .follow  { background: #fff1d6; color: #8a5a00; font-weight: bold; }
+
+        .checklist p { margin: 6px 0; }
+        .done { color: #138a36; }
+
+        /* Found jobs as cards */
+        .job-card {
+            border: 1px solid #e3e6f0; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;
+            display: flex; gap: 14px; align-items: flex-start;
+        }
+        .job-fit { font-size: 22px; font-weight: bold; color: #2b4eff; min-width: 56px; }
+        .job-main { flex: 1; }
+        .job-main a { font-weight: bold; color: #222; }
+        .job-meta { color: #666; font-size: 13px; margin: 4px 0 8px; }
+        .job-main button { padding: 6px 12px; font-size: 13px; }
 
         table { width: 100%; border-collapse: collapse; margin-top: 10px; }
         th, td { text-align: left; padding: 10px; border-bottom: 1px solid #eee; }
@@ -59,172 +99,653 @@
         .status-INTERVIEW { color: #e08a00; font-weight: bold; }
         .status-OFFER     { color: #138a36; font-weight: bold; }
         .status-REJECTED  { color: #a51c1c; }
-
-        select {
-            padding: 4px 8px;
-            border-radius: 6px;
-            border: 1px solid #ccc;
-            font-family: inherit;
-        }
-        .delete-btn {
-            background: none;
-            color: #a51c1c;
-            padding: 4px 8px;
-            font-size: 16px;
-        }
-        .delete-btn:hover { background: #fde0e0; }
-        #analyze-ai-btn { background: #7b3fe4; margin-left: 8px; }
-        #analyze-ai-btn:hover { background: #5f2bc0; }
-        .nice { background: #e8e4fb; color: #4b2a9a; }
-        .summary { background: #f4f6fb; padding: 12px; border-radius: 8px; }
+        td select { width: auto; margin: 0; padding: 4px 8px; }
+        .counts span { margin-right: 14px; }
+        .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .row input[type="text"] { flex: 1; margin: 0; }
     </style>
 </head>
 <body>
-    <div class="container">
+<div class="container">
     <h1>JobFit Tracker</h1>
-    <p>Paste a job posting and get an instant fit analysis.</p>
 
-    <textarea id="posting" rows="10" cols="80"
-              placeholder="Paste a job posting here..."></textarea>
-    <br>
-    <button id="analyze-btn">Analyze</button>
-    <button id="analyze-ai-btn">✨ Analyze with AI</button>
-    <div id="result"></div>
-
-    <h2>Save this job</h2>
-    <input id="company" placeholder="Company">
-    <input id="title" placeholder="Job title">
-    <button id="save-btn">Save job</button>
-    <p id="save-message"></p>
-
-    <h2>My applications</h2>
-    <table>
-        <thead>
-            <tr>
-                <th>Company</th>
-                <th>Title</th>
-                <th>Location</th>
-                <th>Fit</th>
-                <th>Status</th>
-                <th></th>               
-            </tr>
-        </thead>
-        <tbody id="jobs-body"></tbody>
-    </table>
+    <div class="tabs">
+        <button class="tab" data-tab="new">🆕 New jobs<span class="badge" id="new-badge"></span></button>
+        <button class="tab" data-tab="analyze">🔍 Analyze a job</button>
+        <button class="tab" data-tab="applications">📋 My applications<span class="badge" id="follow-badge"></span></button>
+        <button class="tab" data-tab="profile">👤 My profile</button>
     </div>
 
-    <script>
-    const button = document.getElementById("analyze-btn");
+    <!-- ===================== NEW JOBS ===================== -->
+    <section id="tab-new">
+        <div class="box checklist" id="checklist" hidden>
+            <h2>Getting started</h2>
+            <p id="step-cv"></p>
+            <p id="step-template"></p>
+            <p id="step-company"></p>
+            <p id="step-find"></p>
+        </div>
 
-    button.addEventListener("click", async () => {
-        const text = document.getElementById("posting").value;
+        <div class="row">
+            <button id="refresh-btn">🔄 Find new jobs</button>
+            <input type="text" id="city-filter" placeholder="Show only these cities, e.g. Haifa, Beer Sheva (empty = all)">
+            <label class="hint"><input type="checkbox" id="only-new">Only new</label>
+        </div>
+        <p id="feed-message" class="hint"></p>
+        <div id="found-list"></div>
 
-        const response = await fetch("/api/analyze/", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: text }),
-        });
-        
-        const data = await response.json();
+        <details class="box">
+            <summary><b>Companies I follow</b> <span id="companies-count" class="hint"></span></summary>
+            <p class="hint">Works with companies whose job pages are on Lever, Greenhouse or SmartRecruiters
+               (the link contains <b>lever.co</b>, <b>greenhouse.io</b> or <b>smartrecruiters.com</b>).
+               Paste a link to one of their job pages - the type is detected automatically.
+               Workday sites (NVIDIA, Intel), LinkedIn and Google block automatic reading - use the browser extension there.</p>
+            <div id="companies"></div>
+            <input id="company-name" placeholder="Company name (e.g. Mobileye)">
+            <input id="company-slug" placeholder="Job board link, e.g. jobs.eu.lever.co/mobileye">
+            <button id="add-company-btn">Add company</button>
+        </details>
+    </section>
 
-        const resultDiv = document.getElementById("result");    
+    <!-- ===================== ANALYZE ===================== -->
+    <section id="tab-analyze" hidden>
+        <p class="hint">Paste a link to a job, or the text of the posting, or open a job from "New jobs".</p>
+        <div class="row">
+            <input type="text" id="job-link" placeholder="Job link, e.g. https://jobs.eu.lever.co/mobileye/...">
+            <button id="fetch-job-btn">Get job from link</button>
+        </div>
+        <p id="fetch-message" class="hint"></p>
+        <textarea id="posting" rows="9" placeholder="...or paste the job posting here"></textarea>
+        <button id="analyze-btn">Analyze</button>
+        <button id="tailor-btn" class="green">🚀 Ready to apply (tailored CV)</button>
+        <div id="result"></div>
 
-        if (!response.ok) {
-        resultDiv.innerHTML = `<p>Error: ${data.error}</p>`;
-        return;
-        }
+        <div id="tailor" class="box" hidden>
+            <h2>Tailored CV</h2>
+            <p class="hint">Check and edit the changes. Only skills that appear in your CV are allowed.</p>
+            <p id="tailor-warnings" class="warning"></p>
+            <label class="hint">Title</label>
+            <input id="tailor-title">
+            <label class="hint">Professional profile</label>
+            <textarea id="tailor-profile" rows="7"></textarea>
+            <div id="tailor-skills"></div>
+            <button id="approve-btn" class="green">✅ Approve: download PDF & mark as applied</button>
+            <button id="download-word-btn" class="light">Download Word only</button>
+            <p id="tailor-message"></p>
+            <p id="open-job"></p>
+        </div>
 
-        const tags = data.skills_found.map(skill =>
-            data.skills_missing.includes(skill)
-            ? `<span class="tag missing">${skill}</span>`
-            : `<span class="tag have">${skill}</span>`
-        ).join("");
+        <div class="box">
+            <h2>Save this job</h2>
+            <input id="company" placeholder="Company">
+            <input id="title" placeholder="Job title">
+            <button id="save-btn">Save job</button>
+            <p id="save-message"></p>
+        </div>
+    </section>
 
-        resultDiv.innerHTML = `
-            <p class="score">${data.fit_score}% fit</p>
-            <p>📍 ${data.location || "Unknown"} &nbsp; 💼 ${data.job_type || "Unknown"}</p>
-            <div>${tags}</div>
-        `;
-    });
-        document.getElementById("analyze-ai-btn").addEventListener("click", async () => {
-        const text = document.getElementById("posting").value;
-        const resultDiv = document.getElementById("result");
+    <!-- ===================== MY APPLICATIONS ===================== -->
+    <section id="tab-applications" hidden>
+        <p class="counts" id="counts"></p>
+        <table>
+            <thead>
+                <tr><th>Company</th><th>Title</th><th>Location</th><th>Fit</th><th>Applied</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody id="jobs-body"></tbody>
+        </table>
+    </section>
 
-        resultDiv.innerHTML = "<p>✨ Analyzing with AI...</p>";     
+    <!-- ===================== MY PROFILE ===================== -->
+    <section id="tab-profile" hidden>
+        <div class="box">
+            <h2>My skills (from my CV)</h2>
+            <p class="hint">Upload your CV (PDF) and JobFit will extract your skills.
+               The file is not stored - only the skills and a short summary.</p>
+            <input type="file" id="cv-file" accept="application/pdf">
+            <button id="upload-cv-btn">Upload CV (PDF)</button>
+            <p id="profile-message"></p>
+            <div id="profile-skills"></div>
+            <p class="hint">Something wrong? Fix the skills (comma separated) and save:</p>
+            <input id="skills-input" placeholder="python, c++, docker">
+            <button id="save-skills-btn">Save skills</button>
+        </div>
+        <div class="box">
+            <h2>CV template for tailored CVs</h2>
+            <p class="hint">Upload your regular CV as a Word file (.docx). For each job, JobFit changes only the
+               title, the profile and the order of the skills - everything else stays the same.</p>
+            <input type="file" id="template-file" accept=".docx">
+            <button id="upload-template-btn">Upload Word template</button>
+            <p id="template-message"></p>
+        </div>
+    </section>
+</div>
 
-        const response = await fetch("/api/analyze-ai/", {                         
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: text }),
-        });
-                let data;
+<script>
+    // All text that comes from job postings, the AI or the user is added with
+    // textContent (never innerHTML), so it is shown as plain text and never runs as code (XSS).
+
+    const STATUSES = ["SAVED", "APPLIED", "INTERVIEW", "REJECTED", "OFFER"];
+    const FOLLOW_UP_DAYS = 14;
+    let profileState = { skills: [], cv_template_name: "" };
+    let companiesCount = 0;
+    let foundJobs = [];
+    let lastAnalysis = null;
+    let lastAnalyzedText = "";
+    let tailoredSkills = [];
+    // The job that is open in "Analyze" (from the feed, or typed by hand)
+    let currentJob = null;
+
+    // ---------- helpers ----------
+    function el(tag, text, className) {
+        const node = document.createElement(tag);
+        if (text !== undefined && text !== null) node.textContent = text;
+        if (className) node.className = className;
+        return node;
+    }
+
+    function makeButton(text, onClick, className) {
+        const button = el("button", text, className);
+        button.addEventListener("click", onClick);
+        return button;
+    }
+
+    async function getJson(response) {
         try {
-            data = await response.json();
+            return await response.json();
         } catch (err) {
-            resultDiv.innerHTML = "<p>Error: the server did not return a valid answer.</p>";
+            return { error: "the server did not return a valid answer." };
+        }
+    }
+
+    function errorText(data) {
+        return data.error || Object.values(data).flat().join(" ");
+    }
+
+    function storageGet(key) {
+        try { return localStorage.getItem(key) || ""; } catch (err) { return ""; }
+    }
+    function storageSet(key, value) {
+        try { localStorage.setItem(key, value); } catch (err) { /* not available */ }
+    }
+
+    function today() {
+        return new Date().toISOString().slice(0, 10);
+    }
+
+    // ---------- tabs ----------
+    function showTab(name) {
+        for (const section of document.querySelectorAll("section")) {
+            section.hidden = section.id !== "tab-" + name;
+        }
+        for (const tab of document.querySelectorAll(".tab")) {
+            tab.classList.toggle("active", tab.dataset.tab === name);
+        }
+        history.replaceState(null, "", "#" + name);
+        if (name === "new") markSeenSoon();
+    }
+    for (const tab of document.querySelectorAll(".tab")) {
+        tab.addEventListener("click", () => showTab(tab.dataset.tab));
+    }
+
+    // ---------- getting started checklist ----------
+    function updateChecklist() {
+        const steps = [
+            ["step-cv", profileState.skills.length > 0, "Upload your CV (PDF) to extract your skills", "profile"],
+            ["step-template", !!profileState.cv_template_name, "Upload your CV as a Word file (template for tailored CVs)", "profile"],
+            ["step-company", companiesCount > 0, "Add a company to follow (below, \"Companies I follow\")", null],
+            ["step-find", foundJobs.length > 0, "Click \"Find new jobs\"", null],
+        ];
+        let allDone = true;
+        for (const [id, done, text, tab] of steps) {
+            const p = document.getElementById(id);
+            p.textContent = (done ? "✓ " : "○ ") + text + " ";
+            p.className = done ? "done" : "";
+            if (!done && tab) p.appendChild(makeButton("Go", () => showTab(tab), "light"));
+            allDone = allDone && done;
+        }
+        document.getElementById("checklist").hidden = allDone;
+    }
+
+    // ---------- NEW JOBS (automatic feed) ----------
+    function cityFilter() {
+        return document.getElementById("city-filter").value
+            .split(",").map(c => c.trim().toLowerCase()).filter(c => c !== "");
+    }
+
+    function renderFoundJobs() {
+        const list = document.getElementById("found-list");
+        list.textContent = "";
+        const cities = cityFilter();
+        const onlyNew = document.getElementById("only-new").checked;
+
+        const visible = foundJobs.filter(job =>
+            (cities.length === 0 || cities.some(c => job.location.toLowerCase().includes(c))) &&
+            (!onlyNew || !job.seen));
+
+        const newCount = foundJobs.filter(job => !job.seen).length;
+        document.getElementById("new-badge").textContent = newCount || "";
+
+        if (visible.length === 0) {
+            list.appendChild(el("p", foundJobs.length
+                ? "No jobs match the filter."
+                : "No jobs yet. Add a company and click \"Find new jobs\".", "hint"));
             return;
         }
 
+        for (const job of visible) {
+            const card = el("div", null, "job-card");
+            card.appendChild(el("div", job.fit_score !== null ? job.fit_score + "%" : "-", "job-fit"));
+
+            const main = el("div", null, "job-main");
+            if (!job.seen) main.appendChild(el("span", "NEW", "tag new"));
+            const link = el("a", job.title);
+            if (job.url.startsWith("https://")) {   // only real web links
+                link.href = job.url;
+                link.target = "_blank";
+                link.rel = "noopener";
+            }
+            main.appendChild(link);
+            main.appendChild(el("div", `${job.company} · ${job.location || "Unknown location"}`, "job-meta"));
+
+            main.appendChild(makeButton("🚀 Ready to apply", () => openJob(job, "tailor"), "green"));
+            main.appendChild(makeButton("Analyze", () => openJob(job, "analyze")));
+            main.appendChild(makeButton("Save for later", () => saveFoundJob(job, "SAVED"), "light"));
+            main.appendChild(makeButton("Hide", async () => {
+                await fetch(`/api/found-jobs/${job.id}/`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ hidden: true }),
+                });
+                loadFoundJobs();
+            }, "delete-btn"));
+            card.appendChild(main);
+            list.appendChild(card);
+        }
+    }
+
+    async function loadFoundJobs() {
+        const response = await fetch("/api/found-jobs/");
+        foundJobs = await response.json();
+        renderFoundJobs();
+        updateChecklist();
+    }
+
+    // The "NEW" marks disappear the next time - after the user had a few seconds to see them
+    let seenTimer = null;
+    function markSeenSoon() {
+        clearTimeout(seenTimer);
+        seenTimer = setTimeout(() => fetch("/api/found-jobs/mark-seen/", { method: "POST" }), 3000);
+    }
+
+    async function saveFoundJob(job, status, extra) {
+        const response = await fetch(`/api/found-jobs/${job.id}/save/`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign({ status: status }, extra || {})),
+        });
+        const data = await getJson(response);
+        document.getElementById("feed-message").textContent = response.ok
+            ? `Saved "${job.title}" to My applications.`
+            : "Error: " + errorText(data);
+        loadFoundJobs();
+        loadJobs();
+        return response.ok;
+    }
+
+    // Open a job from the feed in the "Analyze" tab
+    function openJob(job, action) {
+        document.getElementById("posting").value = job.title + "\n" + job.location + "\n" + job.description;
+        document.getElementById("company").value = job.company;
+        document.getElementById("title").value = job.title;
+        currentJob = { foundId: job.id, url: job.url, company: job.company, title: job.title };
+        showTab("analyze");
+        document.getElementById(action === "tailor" ? "tailor-btn" : "analyze-btn").click();
+    }
+
+    document.getElementById("refresh-btn").addEventListener("click", async () => {
+        const message = document.getElementById("feed-message");
+        message.textContent = "🔄 Checking the job boards...";
+        const response = await fetch("/api/found-jobs/refresh/", { method: "POST" });
+        const data = await getJson(response);
         if (!response.ok) {
-            resultDiv.innerHTML = `<p>Error: ${data.error}</p>`;
+            message.textContent = "Error: " + errorText(data);
             return;
         }
-
-        const required = (data.required_skills || []).map(skill =>
-            data.skills_missing.includes(skill)
-                ? `<span class="tag missing">${skill}</span>`
-                : `<span class="tag have">${skill}</span>`
-        ).join("");
-
-        const niceMissing = (data.nice_missing || []).map(s => s.toLowerCase());
-        const nice = (data.nice_to_have || []).map(skill =>
-            niceMissing.includes(skill.toLowerCase())
-                ? `<span class="tag missing">${skill}</span>`
-                : `<span class="tag nice">${skill}</span>`
-        ).join(" ");
-
-        resultDiv.innerHTML = `
-            <p class="score">${data.fit_score}% fit ✨</p>
-            <p>📍 ${data.location || "Unknown"} &nbsp; 💼 ${data.job_type || "Unknown"}</p>
-            <p><b>Required:</b> ${required}</p>
-            <p><b>Nice to have:</b> ${nice || "-"}</p>
-            <p class="summary">${data.summary}</p>
-        `;                                                            
+        message.textContent = `Found ${data.new_jobs} new student positions.` +
+            (data.closed_jobs ? ` ${data.closed_jobs} closed (removed from the list).` : "") +
+            (data.errors.length ? " Problems: " + data.errors.join("; ") : "");
+        loadCompanies();
+        loadFoundJobs();
     });
-    const saveButton = document.getElementById("save-btn");
 
-    saveButton.addEventListener("click", async () => {
-        const company = document.getElementById("company").value;
-        const title = document.getElementById("title").value;
-        const description = document.getElementById("posting").value;
+    document.getElementById("city-filter").value = storageGet("cityFilter");
+    document.getElementById("city-filter").addEventListener("input", () => {
+        storageSet("cityFilter", document.getElementById("city-filter").value);
+        renderFoundJobs();
+    });
+    document.getElementById("only-new").addEventListener("change", renderFoundJobs);
 
-        const response = await fetch("/api/jobs/", {               
+    // ---------- companies ----------
+    async function loadCompanies() {
+        const response = await fetch("/api/companies/");
+        const companies = await response.json();
+        companiesCount = companies.length;
+        document.getElementById("companies-count").textContent = `(${companies.length})`;
+        const box = document.getElementById("companies");
+        box.textContent = "";
+        for (const company of companies) {
+            const line = el("p", `${company.name} (${company.source}, ${company.slug})` +
+                (company.last_error ? ` - error: ${company.last_error}` : ""));
+            line.appendChild(makeButton("✕", async () => {
+                await fetch(`/api/companies/${company.id}/`, { method: "DELETE" });
+                loadCompanies();
+            }, "delete-btn"));
+            box.appendChild(line);
+        }
+        updateChecklist();
+    }
+
+    document.getElementById("add-company-btn").addEventListener("click", async () => {
+        const response = await fetch("/api/companies/", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-                company: company,
-                title: title,                                    
-                description: description,                              
+                name: document.getElementById("company-name").value,
+                source: "LEVER_EU",   // detected from the link
+                slug: document.getElementById("company-slug").value,
             }),
         });
-
-        const data = await response.json();
-        const message = document.getElementById("save-message");
-
+        const message = document.getElementById("feed-message");
         if (response.ok) {
-            message.innerHTML = `Saved! Fit score: ${data.fit_score}%`;
-            loadJobs();     
+            message.textContent = "Company added. Click \"Find new jobs\".";
+            document.getElementById("company-name").value = "";
+            document.getElementById("company-slug").value = "";
+            loadCompanies();
         } else {
-            const errors = Object.values(data).flat().join(" ");
-            message.innerHTML = `Error: ${errors}`;
+            message.textContent = "Error: " + errorText(await getJson(response));
         }
     });
 
-    const STATUSES = ["SAVED", "APPLIED", "INTERVIEW", "REJECTED", "OFFER"];
+    // ---------- ANALYZE ----------
+    // Get a job from its link: the server reads the page and fills the posting text
+    async function fetchJobFromLink() {
+        const url = document.getElementById("job-link").value.trim();
+        const message = document.getElementById("fetch-message");
+        const button = document.getElementById("fetch-job-btn");
+        if (!url) {
+            message.textContent = "Paste a job link first.";
+            return;
+        }
+        message.textContent = "🔗 Reading the job page...";
+        button.disabled = true;
+        let response, data;
+        try {
+            response = await fetch("/api/fetch-job/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ url: url }),
+            });
+            data = await getJson(response);
+        } catch (error) {
+            message.textContent = "Error: the server didn't answer. Is it running?";
+            return;
+        } finally {
+            button.disabled = false;
+        }
+        if (!response.ok) {
+            message.textContent = errorText(data);
+            return;
+        }
+        document.getElementById("posting").value =
+            [data.title, data.company, data.location].filter(x => x).join("\n") + "\n\n" + data.description;
+        document.getElementById("company").value = data.company;
+        document.getElementById("title").value = data.title;
+        currentJob = { url: data.url, company: data.company, title: data.title };
+        message.textContent = `Loaded "${data.title}". Check the text below - analyzing now...`;
+        document.getElementById("analyze-btn").click();
+    }
+    document.getElementById("fetch-job-btn").addEventListener("click", fetchJobFromLink);
+    document.getElementById("job-link").addEventListener("keydown", event => {
+        if (event.key === "Enter") fetchJobFromLink();
+    });
 
+    document.getElementById("posting").addEventListener("input", () => { currentJob = null; });
+
+    function addTags(parent, label, skills, missing, haveClass) {
+        const p = el("p");
+        p.appendChild(el("b", label + " "));
+        const missingLower = (missing || []).map(s => s.toLowerCase());
+        if (skills.length === 0) p.appendChild(document.createTextNode("-"));
+        for (const skill of skills) {
+            const cls = missingLower.includes(skill.toLowerCase()) ? "missing" : haveClass;
+            p.appendChild(el("span", skill, "tag " + cls));
+        }
+        parent.appendChild(p);
+    }
+
+    function showAnalysis(data) {
+        const resultDiv = document.getElementById("result");
+        resultDiv.textContent = "";
+        const ai = data.source === "ai";
+        resultDiv.appendChild(el("p", `${data.fit_score}% fit` + (ai ? " ✨" : ""), "score"));
+        resultDiv.appendChild(el("p", ai ? "AI analysis"
+            : "Basic analysis (keyword matching - the AI is not available right now)", "hint"));
+        resultDiv.appendChild(el("p", `📍 ${data.location || "Unknown"}   💼 ${data.job_type || "Unknown"}`));
+        addTags(resultDiv, "Required:", data.required_skills || [], data.skills_missing, "have");
+        if (ai) addTags(resultDiv, "Nice to have:", data.nice_to_have || [], data.nice_missing, "nice");
+        if (data.summary) resultDiv.appendChild(el("p", data.summary, "summary"));
+    }
+
+    document.getElementById("analyze-btn").addEventListener("click", async () => {
+        const text = document.getElementById("posting").value;
+        const resultDiv = document.getElementById("result");
+        resultDiv.textContent = "✨ Analyzing...";
+        lastAnalysis = null;
+
+        const response = await fetch("/api/analyze-smart/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: text }),
+        });
+        const data = await getJson(response);
+        if (!response.ok) {
+            resultDiv.textContent = "Error: " + errorText(data);
+            return;
+        }
+        lastAnalysis = data;
+        lastAnalyzedText = text;
+        showAnalysis(data);
+    });
+
+    // ---------- save a job by hand ----------
+    // If the user analyzed this exact posting, save the score and details they saw.
+    function jobToSave(company, title, description, status) {
+        const job = { company: company, title: title, description: description, status: status || "SAVED" };
+        if (currentJob && currentJob.url && currentJob.url.startsWith("https://")) job.url = currentJob.url;
+        if (lastAnalysis && lastAnalyzedText === description) {
+            job.fit_score = lastAnalysis.fit_score;
+            if (lastAnalysis.location) job.location = lastAnalysis.location;
+            if (["STUDENT", "INTERNSHIP", "PART_TIME", "FULL_TIME"].includes(lastAnalysis.job_type)) {
+                job.job_type = lastAnalysis.job_type;
+            }
+        }
+        return job;
+    }
+
+    async function saveTypedJob(status, cvVersion) {
+        const description = document.getElementById("posting").value;
+        const job = jobToSave(document.getElementById("company").value,
+                              document.getElementById("title").value, description, status);
+        if (cvVersion) job.cv_version = cvVersion;
+        const response = await fetch("/api/jobs/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(job),
+        });
+        const data = await getJson(response);
+        document.getElementById("save-message").textContent = response.ok
+            ? `Saved! Fit score: ${data.fit_score}%`
+            : "Error: " + errorText(data);
+        loadJobs();
+        return response.ok;
+    }
+
+    document.getElementById("save-btn").addEventListener("click", async () => {
+        if (currentJob && currentJob.foundId) {
+            const extra = lastAnalysis ? { fit_score: lastAnalysis.fit_score } : {};
+            await saveFoundJob({ id: currentJob.foundId, title: currentJob.title }, "SAVED", extra);
+            document.getElementById("save-message").textContent = "Saved!";
+        } else {
+            await saveTypedJob("SAVED");
+        }
+    });
+
+    // ---------- tailored CV + ready to apply ----------
+    // The download buttons work only when there is a title and a profile,
+    // so an empty CV can't be downloaded after an error.
+    function updateDownloadButtons() {
+        const ready = tailoredSkills.length > 0 &&
+            document.getElementById("tailor-title").value.trim() !== "" &&
+            document.getElementById("tailor-profile").value.trim() !== "";
+        document.getElementById("approve-btn").disabled = !ready;
+        document.getElementById("download-word-btn").disabled = !ready;
+    }
+    document.getElementById("tailor-title").addEventListener("input", updateDownloadButtons);
+    document.getElementById("tailor-profile").addEventListener("input", updateDownloadButtons);
+
+    document.getElementById("tailor-btn").addEventListener("click", async () => {
+        const box = document.getElementById("tailor");
+        const message = document.getElementById("tailor-message");
+        const button = document.getElementById("tailor-btn");
+        box.hidden = false;
+        message.textContent = "✨ Tailoring your CV... (if the AI is busy this can take up to a minute)";
+        document.getElementById("tailor-warnings").textContent = "";
+        document.getElementById("open-job").textContent = "";
+        document.getElementById("tailor-title").value = "";
+        document.getElementById("tailor-profile").value = "";
+        document.getElementById("tailor-skills").textContent = "";
+        tailoredSkills = [];
+        updateDownloadButtons();
+        button.disabled = true;  // no double clicks while waiting
+
+        let response, data;
+        try {
+            response = await fetch("/api/tailor-cv/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text: document.getElementById("posting").value }),
+            });
+            data = await getJson(response);
+        } catch (error) {
+            message.textContent = "Error: the server didn't answer. Is it running?";
+            return;
+        } finally {
+            button.disabled = false;
+        }
+        if (!response.ok) {
+            message.textContent = "Error: " + errorText(data);
+            if (!profileState.cv_template_name) {
+                message.appendChild(makeButton("Go to My profile", () => showTab("profile"), "light"));
+            }
+            return;
+        }
+
+        document.getElementById("tailor-title").value = data.title;
+        document.getElementById("tailor-profile").value = data.profile;
+        tailoredSkills = data.skills;
+
+        const warnings = [...data.warnings];
+        if (data.unsupported_skills.length) {
+            warnings.unshift("Not in your CV - remove before downloading: " + data.unsupported_skills.join(", "));
+        }
+        document.getElementById("tailor-warnings").textContent = warnings.join(" ");
+
+        const skillsBox = document.getElementById("tailor-skills");
+        skillsBox.textContent = "";
+        for (const line of data.skills) {
+            const p = el("p");
+            p.appendChild(el("b", line.label + ": "));
+            p.appendChild(document.createTextNode(line.items.join(", ")));
+            skillsBox.appendChild(p);
+        }
+        updateDownloadButtons();
+        message.textContent = "";
+        box.scrollIntoView({ behavior: "smooth" });
+    });
+
+    async function downloadCv(format) {
+        const response = await fetch("/api/tailor-cv/download/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                title: document.getElementById("tailor-title").value,
+                profile: document.getElementById("tailor-profile").value,
+                skills: tailoredSkills,
+                format: format,
+            }),
+        });
+        if (!response.ok) {
+            return { ok: false, status: response.status, error: errorText(await getJson(response)) };
+        }
+        const blob = await response.blob();
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "Liraz_Iluz_CV." + (format === "pdf" ? "pdf" : "docx");
+        link.click();
+        URL.revokeObjectURL(link.href);
+        return { ok: true };
+    }
+
+    document.getElementById("download-word-btn").addEventListener("click", async () => {
+        const result = await downloadCv("docx");
+        document.getElementById("tailor-message").textContent = result.ok
+            ? "Downloaded the Word file." : "Error: " + result.error;
+    });
+
+    document.getElementById("approve-btn").addEventListener("click", async () => {
+        const message = document.getElementById("tailor-message");
+        message.textContent = "Preparing your CV...";
+
+        // 1. Download the CV - as PDF if Word is installed, otherwise as Word
+        let result = await downloadCv("pdf");
+        let fileType = "PDF";
+        if (!result.ok && result.status === 501) {
+            result = await downloadCv("docx");
+            fileType = "Word (save it as PDF from Word)";
+        }
+        if (!result.ok) {
+            message.textContent = "Error: " + result.error;
+            return;
+        }
+
+        // 2. Save the job as "Applied"
+        const cvVersion = "Tailored " + today();
+        let saved;
+        if (currentJob && currentJob.foundId) {
+            saved = await saveFoundJob({ id: currentJob.foundId, title: currentJob.title }, "APPLIED",
+                { fit_score: lastAnalysis ? lastAnalysis.fit_score : undefined, cv_version: cvVersion });
+        } else {
+            saved = await saveTypedJob("APPLIED", cvVersion);
+        }
+        message.textContent = `Downloaded your tailored CV (${fileType}).` +
+            (saved ? " The job is in My applications as Applied." : " (The job was not saved - see the message below.)");
+
+        // 3. A link to the job page, to submit the application
+        const openJob = document.getElementById("open-job");
+        openJob.textContent = "";
+        if (currentJob && currentJob.url && currentJob.url.startsWith("https://")) {
+            const link = el("a", "Open the job page to apply ↗");
+            link.href = currentJob.url;
+            link.target = "_blank";
+            link.rel = "noopener";
+            openJob.appendChild(link);
+        }
+    });
+
+    // ---------- MY APPLICATIONS ----------
     async function updateStatus(id, newStatus) {
         await fetch(`/api/jobs/${id}/`, {
-            method: "PATCH",                                   
+            method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ status: newStatus }),
         });
@@ -232,41 +753,149 @@
     }
 
     async function deleteJob(id) {
-        if (!confirm("Delete this job?")) {
-            return;
-        }
-        await fetch(`/api/jobs/${id}/`, { method: "DELETE" });  
+        if (!confirm("Delete this job?")) return;
+        await fetch(`/api/jobs/${id}/`, { method: "DELETE" });
         loadJobs();
     }
 
+    function needsFollowUp(job) {
+        if (job.status !== "APPLIED" || !job.applied_date) return false;
+        const days = (Date.now() - new Date(job.applied_date).getTime()) / (1000 * 60 * 60 * 24);
+        return days >= FOLLOW_UP_DAYS;
+    }
+
     async function loadJobs() {
-        const response = await fetch("/api/jobs/");     
-        const jobs = await response.json();               
+        const response = await fetch("/api/jobs/");
+        const jobs = await response.json();
+
+        const counts = document.getElementById("counts");
+        counts.textContent = "";
+        for (const s of STATUSES) {
+            const n = jobs.filter(job => job.status === s).length;
+            if (n) counts.appendChild(el("span", `${s}: ${n}`, `status-${s}`));
+        }
+        const followUps = jobs.filter(needsFollowUp).length;
+        document.getElementById("follow-badge").textContent = followUps || "";
 
         const tbody = document.getElementById("jobs-body");
-        tbody.innerHTML = "";                             
-
+        tbody.textContent = "";
         for (const job of jobs) {
-            tbody.innerHTML += `
-                <tr>
-                    <td>${job.company}</td>
-                    <td>${job.title}</td>
-                    <td>${job.location}</td>
-                    <td>${job.fit_score !== null ? job.fit_score + "%" : "-"}</td>
-                    <td>
-                        <select class="status-${job.status}" onchange="updateStatus(${job.id}, this.value)">
-                            ${STATUSES.map(s =>
-                                `<option value="${s}" ${s === job.status ? "selected" : ""}>${s}</option>`
-                            ).join("")}
-                        </select>
-                    </td>
-                    <td><button class="delete-btn" onclick="deleteJob(${job.id})">🗑</button></td>
-                </tr>
-            `;
+            const row = document.createElement("tr");
+            row.appendChild(el("td", job.company));
+            const titleCell = el("td", job.title);
+            if (needsFollowUp(job)) {
+                titleCell.appendChild(el("span", `⏰ ${FOLLOW_UP_DAYS}+ days - follow up?`, "tag follow"));
+            }
+            row.appendChild(titleCell);
+            row.appendChild(el("td", job.location));
+            row.appendChild(el("td", job.fit_score !== null ? job.fit_score + "%" : "-"));
+            row.appendChild(el("td", job.applied_date || "-"));
+
+            const statusCell = el("td");
+            const select = el("select", null, `status-${job.status}`);
+            for (const s of STATUSES) {
+                const option = el("option", s);
+                option.value = s;
+                option.selected = s === job.status;
+                select.appendChild(option);
+            }
+            select.addEventListener("change", () => updateStatus(job.id, select.value));
+            statusCell.appendChild(select);
+            row.appendChild(statusCell);
+
+            const deleteCell = el("td");
+            deleteCell.appendChild(makeButton("🗑", () => deleteJob(job.id), "delete-btn"));
+            row.appendChild(deleteCell);
+            tbody.appendChild(row);
         }
     }
 
-    loadJobs();    
+    // ---------- MY PROFILE ----------
+    function showProfile(profile) {
+        profileState = profile;
+        const box = document.getElementById("profile-skills");
+        box.textContent = "";
+        if (profile.skills.length === 0) {
+            box.textContent = "No CV uploaded yet - using the default skills.";
+        }
+        for (const skill of profile.skills) box.appendChild(el("span", skill, "tag have"));
+        document.getElementById("skills-input").value = profile.skills.join(", ");
+        document.getElementById("template-message").textContent =
+            profile.cv_template_name ? `Template: ${profile.cv_template_name}` : "No Word template yet.";
+        updateChecklist();
+    }
+
+    async function loadProfile() {
+        const response = await fetch("/api/profile/");
+        showProfile(await response.json());
+    }
+
+    document.getElementById("upload-cv-btn").addEventListener("click", async () => {
+        const file = document.getElementById("cv-file").files[0];
+        const message = document.getElementById("profile-message");
+        if (!file) {
+            message.textContent = "Please choose a PDF file first.";
+            return;
+        }
+        const formData = new FormData();
+        formData.append("cv", file);
+        message.textContent = "✨ Reading your CV...";
+        const response = await fetch("/api/profile/upload-cv/", { method: "POST", body: formData });
+        const data = await getJson(response);
+        if (!response.ok) {
+            message.textContent = "Error: " + errorText(data);
+            return;
+        }
+        message.textContent = `Found ${data.skills.length} skills. Please check them below.`;
+        showProfile(data);
+    });
+
+    document.getElementById("save-skills-btn").addEventListener("click", async () => {
+        const skills = document.getElementById("skills-input").value
+            .split(",").map(s => s.trim()).filter(s => s !== "");
+        const response = await fetch("/api/profile/", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ skills: skills }),
+        });
+        const data = await getJson(response);
+        const message = document.getElementById("profile-message");
+        if (response.ok) {
+            message.textContent = "Skills saved!";
+            showProfile(data);
+        } else {
+            message.textContent = "Error: could not save the skills.";
+        }
+    });
+
+    document.getElementById("upload-template-btn").addEventListener("click", async () => {
+        const file = document.getElementById("template-file").files[0];
+        const message = document.getElementById("template-message");
+        if (!file) {
+            message.textContent = "Please choose a Word file (.docx) first.";
+            return;
+        }
+        const formData = new FormData();
+        formData.append("cv", file);
+        const response = await fetch("/api/profile/upload-template/", { method: "POST", body: formData });
+        const data = await getJson(response);
+        if (response.ok) {
+            profileState.cv_template_name = data.cv_template_name;
+            message.textContent = `Template: ${data.cv_template_name}`;
+            updateChecklist();
+        } else {
+            message.textContent = "Error: " + errorText(data);
+        }
+    });
+
+    // ---------- start ----------
+    const startTab = ["new", "analyze", "applications", "profile"].includes(location.hash.slice(1))
+        ? location.hash.slice(1) : "new";
+    showTab(startTab);
+    loadProfile();
+    loadCompanies();
+    loadFoundJobs();
+    loadJobs();
 </script>
 </body>
 </html>

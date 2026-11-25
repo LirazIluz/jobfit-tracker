@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from .models import JobApplication
+from .models import JobApplication, Profile, WatchedCompany, FoundJob
+from .cv_parser import normalize_skills
 
 
 class JobApplicationSerializer(serializers.ModelSerializer):
@@ -26,3 +27,73 @@ class JobApplicationSerializer(serializers.ModelSerializer):
 
 class AnalyzeSerializer(serializers.Serializer):
     text = serializers.CharField(style={"base_template": "textarea.html"})
+
+
+class ProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Profile
+        fields = ["skills", "background", "cv_template_name", "updated_at"]
+        read_only_fields = ["cv_template_name", "updated_at"]
+
+    def validate_skills(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("skills must be a list of strings.")
+        return normalize_skills(value)
+
+
+class UploadCVSerializer(serializers.Serializer):
+    cv = serializers.FileField()
+
+
+class WatchedCompanySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = WatchedCompany
+        fields = ["id", "name", "source", "slug", "last_checked", "last_error"]
+        read_only_fields = ["last_checked", "last_error"]
+        # A pasted link is longer than the saved slug (max 100), it is shortened in validate()
+        extra_kwargs = {"slug": {"max_length": 1000}}
+
+    def validate(self, data):
+        """Accept a full job board link too, e.g. jobs.eu.lever.co/mobileye."""
+        raw = data.get("slug", "").strip()
+
+        if "myworkdayjobs.com" in raw.lower():
+            # Workday blocks automatic requests (see README), so explain instead of failing later
+            raise serializers.ValidationError(
+                {"slug": "Workday sites (NVIDIA, Intel...) block automatic reading. "
+                         "Use the browser extension on their job pages instead."}
+            )
+
+        slug = raw
+        for domain, source in [("jobs.eu.lever.co/", "LEVER_EU"),
+                               ("jobs.lever.co/", "LEVER"),
+                               (".eu.greenhouse.io/", "GREENHOUSE_EU"),
+                               ("greenhouse.io/", "GREENHOUSE"),
+                               ("smartrecruiters.com/", "SMARTRECRUITERS")]:
+            position = raw.lower().find(domain)
+            if position != -1:
+                slug = raw[position + len(domain):]  # keep the case, e.g. "Zadara"
+                data["source"] = source
+                break
+        slug = slug.split("/")[0].split("?")[0]
+        if not slug or len(slug) > 100 or not slug.replace("-", "").replace("_", "").isalnum():
+            raise serializers.ValidationError(
+                {"slug": "Enter the job board link (e.g. jobs.eu.lever.co/mobileye) or just the name (mobileye)."}
+            )
+        data["slug"] = slug
+        return data
+
+
+class FoundJobSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FoundJob
+        fields = "__all__"
+        read_only_fields = [f.name for f in FoundJob._meta.fields if f.name != "hidden"]
+
+
+class TailorCVSerializer(serializers.Serializer):
+    text = serializers.CharField(style={"base_template": "textarea.html"})
+
+
+class FetchJobSerializer(serializers.Serializer):
+    url = serializers.CharField(max_length=2000)

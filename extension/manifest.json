@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "JobFit Tracker",
+  "version": "1.0",
+  "description": "Analyze the job posting you are looking at with your local JobFit Tracker.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "JobFit: analyze this job"
+  },
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["http://127.0.0.1:8000/*"]
+}

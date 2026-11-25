@@ -66,12 +66,17 @@ def find_skills(text):
     return found
 
 
-def fit_score(skills_found):
-    """Return the percent (0-100) of skills_found that are in MY_SKILLS."""
+def fit_score(skills_found, my_skills=None):
+    """Return the percent (0-100) of skills_found that are in my_skills.
+
+    my_skills defaults to MY_SKILLS (the list written in the code).
+    """
+    if my_skills is None:
+        my_skills = MY_SKILLS
     if len(skills_found) == 0:
         return 0
     count = 0
     for skill in skills_found:
-        if skill in MY_SKILLS:
+        if skill in my_skills:
             count += 1
     return round(count / len(skills_found) * 100)

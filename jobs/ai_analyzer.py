@@ -10,6 +10,14 @@ from .analyzer import MY_SKILLS
 load_dotenv()
 
 MODEL = "gemini-3.5-flash-lite"
+# A different model has its own capacity, so it often works when the main one is busy
+FALLBACK_MODEL = "gemini-3.1-flash-lite"
+BUSY_CODES = {429, 500, 502, 503, 504}  # rate limit / Google's servers are busy
+RETRY_WAITS = [2, 4]  # seconds to wait before the 2nd and 3rd attempt of each model
+
+
+class AIBusyError(Exception):
+    """Gemini is overloaded right now - the user should try again in a minute."""
 
 MY_BACKGROUND = """Coursework: Data Structures, Algorithm Design, Operating Systems and
 System Programming, Computer Architecture, Digital Systems, Principles of Programming Languages.
@@ -68,34 +76,50 @@ def percent_have(skills, missing):
     return round(have / len(skills) * 100)
 
 
-def analyze_with_ai(text):
+def ask_gemini_json(prompt):
+    """Send a prompt to Gemini and return the JSON answer as a Python dict.
+
+    When Google's servers are busy (503 / 429), waits a little longer before each
+    new attempt (2s, then 4s - "exponential backoff"), and if the main model is still
+    busy, tries a second model. Raises AIBusyError if all of them are busy.
+    """
     client = genai.Client(http_options=types.HttpOptions(timeout=30000))
+    for model in [MODEL, FALLBACK_MODEL]:
+        for attempt in range(len(RETRY_WAITS) + 1):
+            try:
+                response = client.models.generate_content(
+                    model=model,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0,
+                    ),
+                )
+                return json.loads(response.text)
+            except errors.APIError as e:
+                if e.code not in BUSY_CODES:
+                    raise  # a real error (bad key, bad request) - retrying won't help
+                if attempt < len(RETRY_WAITS):
+                    time.sleep(RETRY_WAITS[attempt])
+    raise AIBusyError("Gemini is very busy right now. Try again in a minute.")
+
+
+def analyze_with_ai(text, my_skills=None, background=None):
+    """Analyze a job posting with Gemini.
+
+    my_skills and background come from the user's profile (uploaded CV).
+    If they are empty, the defaults written in the code are used.
+    """
     prompt = PROMPT.format(
-        my_skills=", ".join(MY_SKILLS),
-        background=MY_BACKGROUND,
+        my_skills=", ".join(my_skills or MY_SKILLS),
+        background=background or MY_BACKGROUND,
         posting=text,
     )
-    for attempt in range(3):
-        try:
-            response = client.models.generate_content(
-                model=MODEL,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    temperature=0,
-                ),
-            )
-            break
-        except errors.ServerError:
-            if attempt == 2:
-                raise
-            time.sleep(2)
+    result = ask_gemini_json(prompt)
 
-    result = json.loads(response.text)
     for key in ["required_skills", "skills_missing", "nice_to_have", "nice_missing"]:
         result[key] = clean_skills(result.get(key, []))
 
-    # Compute the score in code, so it always matches the tags on the screen.
     if result["required_skills"]:
         result["fit_score"] = percent_have(result["required_skills"], result["skills_missing"])
     elif result["nice_to_have"]:

@@ -5,3 +5,4 @@ __pycache__/
 .env
 .vscode/
 try_gemini.py
+fetch_jobs.log
