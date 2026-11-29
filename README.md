@@ -13,25 +13,34 @@ automates this.
 
 ## Features
 
-- **Ready to apply in one click** – for any job: a tailored CV (PDF when Microsoft Word is installed, otherwise Word), the job saved as "Applied" with the date, and a link to the job page to submit
-- **Follow-up reminders** – applications with no update for 14 days are marked, with a counter on the tab
-- **Simple interface** – tabs (New jobs, Analyze a job, My applications, My profile), a getting-started checklist, "NEW" marks on jobs you haven't seen and a city filter
-- **Automatic job feed** – add companies that publish their positions on Greenhouse, Lever or SmartRecruiters (for example Mobileye on Lever, Wix on SmartRecruiters), click "Find new jobs", and JobFit fetches their open positions through the public job-board APIs, keeps only student/intern roles and sorts them by fit. Jobs that the company stopped publishing are marked as closed and removed from the list, and job links go straight to the application form. No copy-paste needed. Can also run as a command: `python manage.py fetch_jobs`
-- **Job from a link** – paste a job link instead of the text: links from Lever, Greenhouse and SmartRecruiters are read through their APIs, other career pages through the JobPosting data they publish for Google (or their visible text). Sites that don't allow it (LinkedIn, Workday) get a message to use the extension
-- **Fill application forms** – save your details once (name, email, phone, LinkedIn, GitHub, university, GPA...) and the extension fills the empty fields it recognizes in an application form. It never submits - you check the form, upload the CV and click Submit
-- **Browser extension** – on any job page (LinkedIn, Workday sites like NVIDIA and Intel, company sites), one click analyzes the page and saves the job
-- **Tailored CV for every job** – upload your regular CV as a Word file once; for any job, one click asks the AI to rewrite only the title and the profile with the job's wording and to reorder the skills. You review and edit the changes, then download a Word file. The code blocks any skill that is not in your original CV
-- **CV upload** – upload your CV (PDF) and an LLM extracts your skills and background into a profile, which all the analyses use. You can review and fix the skills by hand. The PDF itself is not stored.
-- **Job application tracking** – full CRUD REST API (company, title, status, CV version, notes, etc.)
-- **Duplicate detection** – prevents saving the same job twice (case-insensitive)
-- **Job posting analyzer** – extracts location, job type and required skills from the posting text
-- **One "Analyze" button** – tries the AI analysis first and automatically falls back to the regex analysis when the AI is not available, so there is always an answer (the result shows which one was used)
-- **Reliable AI calls** – when Gemini is busy, JobFit waits a little longer before each new attempt and then switches to a second model, and shows a short "try again in a minute" message instead of a raw error
-- **Fit score** – calculates how many of the required skills you already have (based on your profile)
-- **AI analysis** – an LLM (Google Gemini) reads the posting, understands alternatives ("Java, C++, or C#") and nice-to-have skills, and writes a short fit summary
-- **Auto-fill** – when a job is saved, the score and details from the analysis the user saw are stored; if there was no analysis, they are calculated automatically
-- **Web interface** – paste a job posting, see the fit analysis with colored skill tags, save it, and track all applications in a table
-- **Automated tests** – 79 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow)
+### Find jobs
+- **Today** – the first thing you see: how many new jobs arrived, upcoming interviews and other next steps, applications waiting 14+ days for an answer (time for a follow-up email) and saved jobs you haven't applied to yet
+- **Automatic job feed** – follow companies that publish their jobs on Greenhouse, Lever or SmartRecruiters (for example Mobileye on Lever). "Find new jobs" fetches their open positions through the public job-board APIs and keeps only student/intern roles in tech (marketing, PR, HR and finance student jobs are skipped). Jobs that the company stopped publishing are marked as closed and removed. Can also run as a command: `python manage.py fetch_jobs`
+- **Clear job cards** – fit score in color (green / orange / grey), the skills you have and the ones you're missing, when the job was found, sort by best fit or newest, a city filter, an "Only tech" filter and "NEW" marks
+- **Job from a link** – paste a link instead of the text: Lever, Greenhouse and SmartRecruiters links are read through their APIs, other career pages through the JobPosting data they publish for Google. Sites that don't allow it (LinkedIn, Workday) get a message to use the extension
+- **Browser extension** – on any job page (LinkedIn, NVIDIA, Intel, company sites), one click analyzes the page and saves the job
+
+### Decide
+- **CV upload** – upload your CV (PDF) and an LLM extracts your skills into a profile, which all the analyses use. You can fix the skills by hand. The PDF itself is not stored
+- **One "Analyze" button** – an LLM (Google Gemini) reads the posting, understands alternatives ("Java, C++, or C#") and nice-to-have skills, and writes a short fit summary. When the AI is not available it falls back to a regex analysis, so there is always an answer
+- **Fit score** – how many of the required skills you already have, calculated in code (not by the AI) so it is consistent
+
+### Apply
+- **🚀 Apply** – one button on every job: a tailored CV (PDF when Microsoft Word is installed, otherwise Word), the job saved as "Applied" with the date, and a link straight to the application form
+- **Tailored CV for every job** – the AI rewrites only the title and the profile with the job's wording and reorders the skills. You review and edit the changes. The code blocks any skill that is not in your original CV
+- **Fill application forms** – save your details once and the extension fills the empty fields it recognizes (name, email, phone, LinkedIn, GitHub, university, GPA...). It never submits - you check the form and click Submit
+
+### Track
+- **My applications** – filter by status, a link to each job, notes (contact person, questions they asked) and the date of the next step (interview, home assignment), highlighted when it is close
+- **Follow-up reminders** – applications with no answer for 14 days are marked, with a counter on the tab
+- **Duplicate detection** – the same job can't be saved twice (case-insensitive)
+
+### Under the hood
+- **REST API** – full CRUD for applications, plus endpoints for the feed, analysis, profile and CV tailoring
+- **Reliable AI calls** – when Gemini is busy, JobFit waits longer before each new attempt (exponential backoff) and then switches to a second model
+- **Security** – XSS protection in the interface (`textContent` only), SSRF protection when reading links, API keys and personal details only in local files
+- **Works on a phone** – the layout adapts to small screens, and keyboard users see where the focus is
+- **Automated tests** – 83 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
 
 ## Tech Stack
 

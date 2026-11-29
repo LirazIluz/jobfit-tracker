@@ -70,6 +70,20 @@ def clean_skills(skills):
     return [s for s in skills if s.strip().lower() not in VAGUE_WORDS]
 
 
+def remove_skills_she_has(missing, my_skills):
+    """The AI sometimes marks an item as missing although she has it, for example
+    "git / gitlab" when she knows git. The rule is checked again in code: an item
+    (or one of its alternatives, split by "/") that is in her skills is not missing.
+    """
+    mine = {skill.strip().lower() for skill in my_skills}
+    still_missing = []
+    for item in missing:
+        alternatives = {part.strip().lower() for part in item.split("/")}
+        if not alternatives & mine:
+            still_missing.append(item)
+    return still_missing
+
+
 def percent_have(skills, missing):
     """Return the percent (0-100) of skills that are not in missing."""
     have = len(skills) - len(missing)
@@ -110,8 +124,9 @@ def analyze_with_ai(text, my_skills=None, background=None):
     my_skills and background come from the user's profile (uploaded CV).
     If they are empty, the defaults written in the code are used.
     """
+    my_skills = my_skills or MY_SKILLS
     prompt = PROMPT.format(
-        my_skills=", ".join(my_skills or MY_SKILLS),
+        my_skills=", ".join(my_skills),
         background=background or MY_BACKGROUND,
         posting=text,
     )
@@ -119,6 +134,8 @@ def analyze_with_ai(text, my_skills=None, background=None):
 
     for key in ["required_skills", "skills_missing", "nice_to_have", "nice_missing"]:
         result[key] = clean_skills(result.get(key, []))
+    result["skills_missing"] = remove_skills_she_has(result["skills_missing"], my_skills)
+    result["nice_missing"] = remove_skills_she_has(result["nice_missing"], my_skills)
 
     if result["required_skills"]:
         result["fit_score"] = percent_have(result["required_skills"], result["skills_missing"])

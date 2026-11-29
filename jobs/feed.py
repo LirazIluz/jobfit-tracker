@@ -20,6 +20,16 @@ STUDENT_SEARCHES = ["student", "intern"]  # SmartRecruiters searches on its side
 PAGE_SIZE = 100
 MAX_PAGES = 5  # per search, so one company can't make the refresh endless
 STUDENT_TITLE = re.compile(r"(?<![a-z])(student|intern|internship)(?![a-z])", re.IGNORECASE)
+# Student jobs that are not in tech (a CS student wouldn't apply to them).
+# Checked on the title only: "Software Engineer - Marketing Tech team" is rare, a PR student job isn't.
+NON_TECH_TITLE = re.compile(
+    r"(?<![a-z])(marketing|brand|branding|sales|business development|account manager|accountant|accounting|"
+    r"finance|financial|payroll|bookkeep\w*|legal|paralegal|lawyer|recruit\w*|talent acquisition|"
+    r"human resources|hr|people operations|office|front desk|receptionist|public relations|pr|"
+    r"communications?|social media|content|copywrit\w*|customer success|customer support|procurement|"
+    r"purchasing|logistics|administrative|admin assistant)(?![a-z])",
+    re.IGNORECASE,
+)
 
 API_URLS = {
     "GREENHOUSE": "https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true",
@@ -139,7 +149,9 @@ def fetch_company_jobs(source, slug):
 
 
 def is_student_job(job):
-    return bool(STUDENT_TITLE.search(job["title"]))
+    """A student/intern job in a technical field (not marketing, PR, HR, finance...)."""
+    title = job["title"]
+    return bool(STUDENT_TITLE.search(title)) and not NON_TECH_TITLE.search(title)
 
 
 def refresh_feed(my_skills):

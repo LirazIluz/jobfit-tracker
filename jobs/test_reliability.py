@@ -169,3 +169,15 @@ def test_two_jobs_with_the_same_title_are_both_kept(monkeypatch):
     board.jobs = [("Software Student", "https://jobs.lever.co/demo/haifa"),
                   ("Software Student", "https://jobs.lever.co/demo/tel-aviv")]
     assert APIClient().post("/api/found-jobs/refresh/").data["new_jobs"] == 2
+
+
+def test_ai_missing_skill_that_she_has_is_fixed(monkeypatch):
+    """The AI said "git / gitlab" is missing, but she knows git - the code corrects it."""
+    monkeypatch.setattr(ai_analyzer, "ask_gemini_json", lambda prompt: {
+        "required_skills": ["python", "git / gitlab", "kubernetes"],
+        "skills_missing": ["git / gitlab", "kubernetes"],
+        "nice_to_have": [], "nice_missing": [],
+    })
+    result = ai_analyzer.analyze_with_ai("posting", my_skills=["python", "Git"])
+    assert result["skills_missing"] == ["kubernetes"]
+    assert result["fit_score"] == 67

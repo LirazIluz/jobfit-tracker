@@ -6,14 +6,34 @@ let pageText = "";
 let pageUrl = "";
 let analysis = null;
 
-// Runs inside the job page: returns the selected text, or all the visible text
+// Runs inside the job page: returns the selected text, or the page text without
+// the menus and the application form (their words confused the analysis)
 function readPage() {
     const selected = window.getSelection().toString().trim();
-    return {
-        text: selected || document.body.innerText,
-        title: document.title,
-        url: location.href,
-    };
+    let text = selected;
+    if (!text) {
+        const copy = document.body.cloneNode(true);
+        copy.querySelectorAll("form, nav, header, footer, script, style, noscript, button, select")
+            .forEach(node => node.remove());
+        // a copy has no layout, so mark the end of each block by hand (otherwise lines stick together)
+        copy.querySelectorAll("p, div, li, h1, h2, h3, h4, h5, h6, br, tr, section")
+            .forEach(node => node.append("\n"));
+        text = copy.textContent.replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
+    }
+    return { text: text, title: document.title, url: location.href };
+}
+
+// Guess the job title and the company from the page title.
+// Lever: "Mobileye - Algorithm Developer Student"
+// Greenhouse: "Job Application for Software Student at Augury"
+function guessTitleAndCompany(pageTitle, url) {
+    const greenhouse = pageTitle.match(/^Job Application for (.+) at (.+)$/i);
+    if (greenhouse) return { title: greenhouse[1].trim(), company: greenhouse[2].trim() };
+    const parts = pageTitle.split(/\s[|\-–]\s/).map(p => p.trim()).filter(p => p);
+    if (/(^|\.)lever\.co$/.test(new URL(url).hostname) && parts.length >= 2) {
+        return { company: parts[0], title: parts.slice(1).join(" - ") };
+    }
+    return { title: parts[0] || "", company: "" };  // other sites: usually "Title | Company site"
 }
 
 function addParagraph(parent, text, className) {
@@ -55,7 +75,9 @@ async function analyzeCurrentPage() {
 
     pageText = page.text.slice(0, MAX_CHARS);
     pageUrl = page.url;
-    document.getElementById("title").value = page.title.split(/[|\-–]/)[0].trim();
+    const guess = guessTitleAndCompany(page.title, page.url);
+    document.getElementById("title").value = guess.title;
+    document.getElementById("company").value = guess.company;
 
     let response;
     try {

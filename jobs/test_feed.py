@@ -60,6 +60,17 @@ def test_is_student_job():
     assert not is_student_job({"title": "Senior Backend Engineer"})
 
 
+def test_non_tech_student_jobs_are_skipped():
+    assert not is_student_job({"title": "AI, Tech & Brand - Student"})
+    assert not is_student_job({"title": "Front Desk Coordinator (Student Position)"})
+    assert not is_student_job({"title": "Marketing Intern"})
+    assert not is_student_job({"title": "HR Student"})
+    # Technical jobs stay, even with words that look similar
+    assert is_student_job({"title": "Product Security Student"})
+    assert is_student_job({"title": "Data Analyst Student"})
+    assert is_student_job({"title": "Hardware Validation & Automation Student"})
+
+
 @pytest.mark.django_db
 def test_refresh_saves_only_new_student_jobs(monkeypatch):
     monkeypatch.setattr(feed.requests, "get", lambda url, timeout: FakeResponse(LEVER_DATA))

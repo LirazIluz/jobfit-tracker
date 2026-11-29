@@ -24,7 +24,7 @@ function jobfitFillForm(info) {
         ["graduation", /graduat|expected.?(end|finish|completion)|סיום/],
         ["gpa", /gpa|grade.?point|average|ממוצע/],
         ["availability", /availab|days.?(a|per).?week|hours.?(a|per).?week|זמינות/],
-        ["city", /^city$|city of residence|current.?city|where do you live|עיר מגורים|^עיר$/],
+        ["city", /^city$|city of residence|current.?city|current.?location|^location$|where do you live|עיר מגורים|^עיר$/],
     ];
 
     const LABELS = {

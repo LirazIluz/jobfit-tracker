@@ -64,6 +64,8 @@ class JobApplication(models.Model):
     cv_version = models.CharField(max_length=100, blank=True)
     applied_date = models.DateField(null=True, blank=True)
     notes = models.TextField(blank=True)
+    # The date of the next step: an interview, a home assignment, a follow-up call...
+    next_step_date = models.DateField(null=True, blank=True)
     fit_score = models.IntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
