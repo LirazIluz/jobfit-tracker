@@ -4,6 +4,8 @@
 
 ![JobFit Tracker screenshot](docs/screenshot.png)
 
+*Demo data. Jobs are ranked by best match: the skills fit, the entry requirements (⚠️ graduation by 2027 pushes the 80% job down) and your city. "~90%" is a guess from the title of a job that came from a LinkedIn alert email.*
+
 A web app and REST API for tracking job applications and analyzing job postings.
 
 I built this project while searching for a student position: every day I received
