@@ -181,3 +181,12 @@ def test_ai_missing_skill_that_she_has_is_fixed(monkeypatch):
     result = ai_analyzer.analyze_with_ai("posting", my_skills=["python", "Git"])
     assert result["skills_missing"] == ["kubernetes"]
     assert result["fit_score"] == 67
+
+
+def test_required_skill_is_not_also_nice_to_have(monkeypatch):
+    monkeypatch.setattr(ai_analyzer, "ask_gemini_json", lambda prompt: {
+        "required_skills": ["python", "git / gitlab"], "skills_missing": [],
+        "nice_to_have": ["git / gitlab", "docker"], "nice_missing": ["docker"],
+    })
+    result = ai_analyzer.analyze_with_ai("posting", my_skills=["python", "git"])
+    assert result["nice_to_have"] == ["docker"]

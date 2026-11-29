@@ -39,7 +39,7 @@ APPLICATION_FIELDS = [
 class ProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = Profile
-        fields = ["skills", "background", "cv_template_name", "application_info", "updated_at"]
+        fields = ["skills", "background", "cv_template_name", "application_info", "saved_answers", "updated_at"]
         read_only_fields = ["cv_template_name", "updated_at"]
 
     def validate_application_info(self, value):
@@ -54,6 +54,26 @@ class ProfileSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(f"{key} must be text (up to 300 characters).")
             if text.strip():
                 cleaned[key] = text.strip()
+        return cleaned
+
+    def validate_saved_answers(self, value):
+        """A list of {"question": words from the question, "answer": the answer to choose}."""
+        if not isinstance(value, list) or len(value) > 50:
+            raise serializers.ValidationError("saved_answers must be a list (up to 50 answers).")
+        cleaned = []
+        for item in value:
+            if not isinstance(item, dict) or set(item) != {"question", "answer"}:
+                raise serializers.ValidationError('Each answer needs exactly "question" and "answer".')
+            question, answer = item["question"], item["answer"]
+            if not isinstance(question, str) or not isinstance(answer, str):
+                raise serializers.ValidationError("Questions and answers must be text.")
+            question, answer = question.strip(), answer.strip()
+            if not question and not answer:
+                continue  # an empty row in the form
+            if len(question) < 3 or len(question) > 100 or not answer or len(answer) > 300:
+                raise serializers.ValidationError(
+                    f'"{question[:40]}": the question needs 3-100 characters and an answer (up to 300).')
+            cleaned.append({"question": question, "answer": answer})
         return cleaned
 
     def validate_skills(self, value):

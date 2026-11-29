@@ -146,7 +146,8 @@ async function fillApplicationForm() {
         return;
     }
     const info = profile.application_info || {};
-    if (Object.keys(info).length === 0) {
+    const answers = profile.saved_answers || [];
+    if (Object.keys(info).length === 0 && answers.length === 0) {
         resultDiv.textContent = "First add your details in JobFit → My profile → \"Details for application forms\".";
         return;
     }
@@ -158,14 +159,14 @@ async function fillApplicationForm() {
         injections = await chrome.scripting.executeScript({
             target: { tabId: tab.id, allFrames: true },
             func: jobfitFillForm,   // from fill.js
-            args: [info],
+            args: [info, answers],
         });
     } catch (err) {
         try {
             injections = await chrome.scripting.executeScript({
                 target: { tabId: tab.id },
                 func: jobfitFillForm,
-                args: [info],
+                args: [info, answers],
             });
         } catch (err2) {
             resultDiv.textContent = "Can't fill this page (for example, Chrome's own pages).";

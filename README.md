@@ -29,6 +29,7 @@ automates this.
 - **🚀 Apply** – one button on every job: a tailored CV (PDF when Microsoft Word is installed, otherwise Word), the job saved as "Applied" with the date, and a link straight to the application form
 - **Tailored CV for every job** – the AI rewrites only the title and the profile with the job's wording and reorders the skills. You review and edit the changes. The code blocks any skill that is not in your original CV
 - **Fill application forms** – save your details once and the extension fills the empty fields it recognizes (name, email, phone, LinkedIn, GitHub, university, GPA...). It never submits - you check the form and click Submit
+- **Saved answers** – answers to questions that repeat in forms ("family member working here?", "visa sponsorship?", "how did you hear about us?"). When a question contains your saved words, the extension chooses your answer in a dropdown, Yes/No buttons or a text field
 
 ### Track
 - **My applications** – filter by status, a link to each job, notes (contact person, questions they asked) and the date of the next step (interview, home assignment), highlighted when it is close
@@ -40,7 +41,7 @@ automates this.
 - **Reliable AI calls** – when Gemini is busy, JobFit waits longer before each new attempt (exponential backoff) and then switches to a second model
 - **Security** – XSS protection in the interface (`textContent` only), SSRF protection when reading links, API keys and personal details only in local files
 - **Works on a phone** – the layout adapts to small screens, and keyboard users see where the focus is
-- **Automated tests** – 83 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
+- **Automated tests** – 86 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
 
 ## Tech Stack
 
