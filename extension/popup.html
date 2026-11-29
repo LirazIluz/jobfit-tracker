@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: Arial, sans-serif; width: 340px; margin: 0; padding: 14px; color: #222; }
+        h1 { font-size: 18px; color: #2b4eff; margin: 0 0 8px; }
+        input { width: 100%; box-sizing: border-box; padding: 6px; margin-bottom: 6px;
+                border: 1px solid #ccc; border-radius: 6px; font-size: 13px; }
+        button { background: #2b4eff; color: white; border: none; padding: 8px 14px;
+                 border-radius: 6px; cursor: pointer; font-size: 13px; }
+        button:disabled { background: #999; }
+        button.green { background: #138a36; }
+        .actions { display: flex; gap: 8px; margin-bottom: 8px; }
+        .score { font-size: 24px; font-weight: bold; color: #2b4eff; margin: 8px 0 2px; }
+        .hint { color: #666; font-size: 12px; }
+        .tag { display: inline-block; padding: 3px 8px; margin: 2px; border-radius: 10px; font-size: 12px; }
+        .have { background: #d4f5dd; color: #136c2e; }
+        .missing { background: #fde0e0; color: #a51c1c; }
+        .nice { background: #e8e4fb; color: #4b2a9a; }
+    </style>
+</head>
+<body>
+    <h1>JobFit Tracker</h1>
+    <div class="actions">
+        <button id="analyze-btn">🔍 Analyze this job</button>
+        <button id="fill-btn" class="green">✍️ Fill application form</button>
+    </div>
+    <p class="hint">Analyze: select the job description first for a cleaner analysis.
+       Fill: fills your details from JobFit - check them, upload your CV and click Submit yourself.</p>
+    <div id="result"></div>
+    <div id="save-box" hidden>
+        <input id="company" placeholder="Company">
+        <input id="title" placeholder="Job title">
+        <button id="save-btn">Save to My applications</button>
+        <p id="save-message" class="hint"></p>
+    </div>
+    <script src="fill.js"></script>
+    <script src="popup.js"></script>
+</body>
+</html>
