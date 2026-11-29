@@ -18,7 +18,7 @@ import re
 
 import requests
 
-from .analyzer import find_job_type, find_location, find_skills, fit_score
+from .analyzer import CITIES, find_job_type, find_location, find_skills, fit_score, has_skill
 
 TIMEOUT = 15  # seconds
 HEADERS = {"Accept": "application/json", "User-Agent": "JobFit-Tracker (personal job search)"}
@@ -214,6 +214,24 @@ def fetch_company_jobs(source, slug):
     return parse_lever(data)
 
 
+COMPANY_WORDS = re.compile(r"\b(ltd|inc|corp|corporation|israel|technologies|technology|co)\b")
+PLACE_IN_TITLE = re.compile(r"\((?:hybrid|remote|on-?site)\)", re.IGNORECASE)
+
+
+def job_key(company, title):
+    """The same job from two sources gets the same key, for example
+    ("NVIDIA", "Chip Design Student - Yokneam") and ("Nvidia Israel", "Chip Design Student")."""
+    def clean(text):
+        return " ".join(re.sub(r"[^a-z0-9+#]+", " ", (text or "").lower()).split())
+
+    title = PLACE_IN_TITLE.sub("", title or "")
+    parts = re.split(r"\s[-–|,]\s", title)
+    places = [city.lower() for city in CITIES] + ["israel"]
+    if len(parts) > 1 and any(place in parts[-1].lower() for place in places):
+        title = " - ".join(parts[:-1])  # "Software Student - Haifa" -> "Software Student"
+    return " ".join(COMPANY_WORDS.sub("", clean(company)).split()), clean(title)
+
+
 def is_student_job(job):
     """A student/intern job in a technical field (not marketing, PR, HR, finance...)."""
     title = job["title"]
@@ -233,6 +251,11 @@ def refresh_feed(my_skills):
     new_jobs = 0
     closed_jobs = 0
     errors = []
+    # Jobs that came from email alerts: if a company's feed has the same job, the feed's
+    # copy (with the description and the score) replaces the one from the email
+    from_emails = {}
+    for job in FoundJob.objects.exclude(origin="").filter(closed=False):
+        from_emails.setdefault(job_key(job.company, job.title), []).append(job)
     for company in WatchedCompany.objects.all():
         try:
             jobs = fetch_company_jobs(company.source, company.slug)
@@ -277,10 +300,13 @@ def refresh_feed(my_skills):
                 description=job["description"],
                 job_type=find_job_type(text),
                 skills_found=skills,
-                skills_missing=[s for s in skills if s not in my_skills],
+                skills_missing=[s for s in skills if not has_skill(s, my_skills)],
                 fit_score=fit_score(skills, my_skills) if skills else None,  # no tech skills found
             )
             new_jobs += 1
+            for duplicate in from_emails.pop(job_key(company.name, job["title"]), []):
+                duplicate.closed = True
+                duplicate.save()
 
         # Jobs of this company that are no longer published were closed
         # (only jobs from this feed - a job of the same company from an email alert stays)

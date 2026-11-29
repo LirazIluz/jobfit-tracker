@@ -22,7 +22,7 @@ from html.parser import HTMLParser
 from urllib.parse import urlparse
 
 from .analyzer import find_job_type
-from .feed import is_student_job
+from .feed import is_student_job, job_key
 
 DEFAULT_SENDERS = [
     "jobalerts-noreply@linkedin.com",
@@ -197,11 +197,16 @@ def import_email_alerts():
     except (imaplib.IMAP4.error, OSError) as e:
         return {"configured": True, "new_jobs": 0, "errors": [f"Email alerts: {str(e)[:150]}"]}
 
-    # Jobs saved from emails before the filters got stricter (e.g. PhD jobs) leave the list
+    # Jobs from emails leave the list when they no longer pass the filters (e.g. PhD jobs
+    # after that filter was added) or when a company's feed has the same job
+    feed_keys = {job_key(job.company, job.title) for job in FoundJob.objects.filter(origin="", closed=False)}
     for old in FoundJob.objects.exclude(origin="").filter(closed=False):
-        if not is_student_job({"title": old.title}):
+        if not is_student_job({"title": old.title}) or job_key(old.company, old.title) in feed_keys:
             old.closed = True
             old.save()
+
+    # The same job may already be in the list from a company's feed or another alert
+    known_keys = {job_key(job.company, job.title) for job in FoundJob.objects.filter(closed=False)}
 
     new_jobs = 0
     for message in messages:
@@ -216,6 +221,10 @@ def import_email_alerts():
                     known.company, known.title, known.location = job["company"], job["title"][:300], job["location"]
                     known.save()
                 continue
+            key = job_key(job["company"], job["title"])
+            if key in known_keys:
+                continue
+            known_keys.add(key)
             # The email has no description, so there is no fit score yet:
             # the user opens the job and analyzes it with the extension
             FoundJob.objects.create(
