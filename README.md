@@ -44,7 +44,7 @@ automates this.
 - **Reliable AI calls** – when Gemini is busy, JobFit waits longer before each new attempt (exponential backoff) and then switches to a second model
 - **Security** – XSS protection in the interface (`textContent` only), SSRF protection when reading links, API keys and personal details only in local files
 - **Works on a phone** – the layout adapts to small screens, and keyboard users see where the focus is
-- **Automated tests** – 121 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
+- **Automated tests** – 123 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
 
 ## Tech Stack
 
@@ -397,4 +397,4 @@ shown as plain text.
 - [x] Automatic job feed (Greenhouse, Lever, SmartRecruiters, Comeet, job alert emails) and a browser extension
 - [x] One-click "ready to apply", follow-up reminders and a simpler tabbed interface
 - [ ] Send a daily summary of new jobs by email
-- [ ] Deploy to the cloud
+- [ ] Deploy to the cloud

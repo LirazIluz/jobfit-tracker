@@ -72,14 +72,14 @@ def has_skill(skill, my_skills):
 TITLE_AREAS = [
     (r"software|developer|programmer|full[ -]?stack|back[ -]?end|server", ["python", "java", "c++", "sql", "git", "oop"]),
     (r"front[ -]?end|web|ui developer", ["javascript", "typescript", "react", "rest", "git"]),
-    (r"devops|cloud|infrastructure|\bsre\b|site reliability|\bit\b", ["linux", "bash", "docker", "kubernetes", "ci/cd", "aws"]),
-    (r"\bqa\b|quality|automation|\btest|validation engineer", ["python", "test automation", "testing", "linux", "debugging"]),
+    (r"devops|cloud|infrastructure|\bsre\b|site reliability|\bit\b|compute|\bhpc\b", ["linux", "bash", "docker", "kubernetes", "ci/cd", "aws"]),
+    (r"\bqa\b|quality|automation|\btest|validation|v&v|integration", ["python", "test automation", "testing", "linux", "debugging"]),
     (r"\bdata\b|analyst|analytics|\bbi\b", ["python", "sql", "machine learning"]),
     (r"algorithm|research", ["python", "c++", "machine learning"]),
     (r"machine learning|\bml\b|\bai\b|deep learning|computer vision|\bnlp\b|\bllm", ["python", "machine learning", "llm"]),
     (r"embedded|firmware|\bbsp\b|kernel|driver", ["c", "c++", "linux", "embedded", "debugging"]),
     (r"verification|\bdv\b", ["verilog", "python", "debugging"]),
-    (r"hardware|chip|\bvlsi\b|asic|fpga|\brtl\b|physical design|\bboard|electrical", ["verilog", "embedded"]),
+    (r"hardware|chip|silicon|\bvlsi\b|asic|fpga|\brtl\b|physical design|\bboard|electrical|emulation", ["verilog", "embedded"]),
     (r"network|security|cyber", ["networking", "tcp/ip", "linux", "python"]),
 ]
 

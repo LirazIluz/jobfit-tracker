@@ -200,10 +200,14 @@ def import_email_alerts():
     # Jobs from emails leave the list when they no longer pass the filters (e.g. PhD jobs
     # after that filter was added) or when a company's feed has the same job
     feed_keys = {job_key(job.company, job.title) for job in FoundJob.objects.filter(origin="", closed=False)}
-    for old in FoundJob.objects.exclude(origin="").filter(closed=False):
-        if not is_student_job({"title": old.title}) or job_key(old.company, old.title) in feed_keys:
+    seen_keys = set()
+    for old in FoundJob.objects.exclude(origin="").filter(closed=False).order_by("id"):
+        key = job_key(old.company, old.title)
+        # the same job twice from emails (saved before duplicates were checked): keep the first
+        if not is_student_job({"title": old.title}) or key in feed_keys or key in seen_keys:
             old.closed = True
             old.save()
+        seen_keys.add(key)
 
     # The same job may already be in the list from a company's feed or another alert
     known_keys = {job_key(job.company, job.title) for job in FoundJob.objects.filter(closed=False)}

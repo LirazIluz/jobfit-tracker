@@ -80,6 +80,24 @@ def test_two_alerts_with_the_same_job(mailbox):
     assert APIClient().post("/api/found-jobs/refresh/").data["email_jobs"] == 1
 
 
+@pytest.mark.django_db
+def test_old_email_duplicates_are_closed(mailbox):
+    # Saved twice before duplicates were checked: the next refresh keeps only the first
+    for job_id in (5, 6):
+        FoundJob.objects.create(company="Altera", title="Engineering Compute student", origin="LinkedIn email",
+                                url=f"https://www.linkedin.com/jobs/view/{job_id}/")
+    APIClient().post("/api/found-jobs/refresh/")
+    listed = APIClient().get("/api/found-jobs/").data
+    assert [job["url"] for job in listed] == ["https://www.linkedin.com/jobs/view/5/"]
+
+
+def test_title_estimate_for_validation_and_compute_jobs():
+    from jobs.analyzer import title_estimate
+    for title in ["V&V Intern", "System Integration Student", "Design Emulation/Validation Intern",
+                  "Engineering Compute student"]:
+        assert title_estimate(title, ["python"]) is not None, title
+
+
 # ---------- a guess from the title (jobs from alert emails have no description) ----------
 
 def test_title_estimate_from_the_kind_of_job():
