@@ -64,3 +64,34 @@ def test_saved_job_without_score_is_calculated():
         format="json",
     )
     assert response.data["fit_score"] == 50
+
+
+def test_posting_closed():
+    from jobs.analyzer import posting_closed
+    assert posting_closed("Haifa · 4 days ago\nNot currently accepting applications")
+    assert posting_closed("No longer accepting applications")
+    assert not posting_closed("We are accepting applications from 3rd year students")
+
+
+@pytest.mark.django_db
+def test_closed_posting_is_removed_from_new_jobs(monkeypatch):
+    from jobs.models import FoundJob
+    monkeypatch.setattr(views, "analyze_with_ai", lambda text, my_skills, background: {"fit_score": 80})
+    url = "https://www.linkedin.com/jobs/view/7/"
+    FoundJob.objects.create(company="Intel", title="Software student", url=url, origin="LinkedIn email")
+    client = APIClient()
+    response = client.post("/api/analyze-smart/",
+                           {"text": POSTING + "\nNo longer accepting applications", "url": url}, format="json")
+    assert response.data["closed"] is True
+    assert client.get("/api/found-jobs/").data == []
+
+
+@pytest.mark.django_db
+def test_open_posting_stays_in_new_jobs(monkeypatch):
+    from jobs.models import FoundJob
+    monkeypatch.setattr(views, "analyze_with_ai", lambda text, my_skills, background: {"fit_score": 80})
+    url = "https://www.linkedin.com/jobs/view/8/"
+    FoundJob.objects.create(company="Intel", title="Software student", url=url, origin="LinkedIn email")
+    response = APIClient().post("/api/analyze-smart/", {"text": POSTING, "url": url}, format="json")
+    assert response.data["closed"] is False
+    assert len(APIClient().get("/api/found-jobs/").data) == 1

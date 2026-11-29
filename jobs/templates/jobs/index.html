@@ -744,6 +744,7 @@
         const resultDiv = document.getElementById("result");
         resultDiv.textContent = "";
         const ai = data.source === "ai";
+        if (data.closed) resultDiv.appendChild(el("p", "⛔ This job no longer accepts applications.", "warning"));
         resultDiv.appendChild(el("p", `${data.fit_score}% fit` + (ai ? " ✨" : ""), "score " + fitClass(data.fit_score)));
         resultDiv.appendChild(el("p", ai ? "AI analysis"
             : data.source === "feed" ? "Quick check from the job feed (keyword matching). Click \"Analyze\" for a detailed AI analysis."
