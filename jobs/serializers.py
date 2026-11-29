@@ -3,6 +3,7 @@ import re
 from rest_framework import serializers
 from .models import JobApplication, Profile, WatchedCompany, FoundJob
 from .cv_parser import normalize_skills
+from .eligibility import check_eligibility
 
 
 class JobApplicationSerializer(serializers.ModelSerializer):
@@ -34,7 +35,7 @@ class AnalyzeSerializer(serializers.Serializer):
 # The details the browser extension can fill in application forms
 APPLICATION_FIELDS = [
     "first_name", "last_name", "email", "phone", "city", "linkedin", "github", "portfolio",
-    "university", "degree", "graduation", "gpa", "availability",
+    "university", "degree", "graduation", "gpa", "availability", "year_of_study",
 ]
 
 
@@ -141,10 +142,18 @@ class WatchedCompanySerializer(serializers.ModelSerializer):
 
 
 class FoundJobSerializer(serializers.ModelSerializer):
+    # Entry requirements (graduation year, GPA...) compared with the profile - see eligibility.py
+    eligibility = serializers.SerializerMethodField()
+
     class Meta:
         model = FoundJob
         fields = "__all__"
         read_only_fields = [f.name for f in FoundJob._meta.fields if f.name != "hidden"]
+
+    def get_eligibility(self, job):
+        if "profile_info" not in self.context:  # read the profile once for the whole list
+            self.context["profile_info"] = Profile.get_current().application_info
+        return check_eligibility(job.description, self.context["profile_info"])
 
 
 class TailorCVSerializer(serializers.Serializer):

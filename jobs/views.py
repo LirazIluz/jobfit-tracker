@@ -16,6 +16,7 @@ from django.http import HttpResponse
 from django.shortcuts import render
 from .ai_analyzer import analyze_with_ai
 from .cv_parser import extract_text_from_pdf, extract_profile_with_ai
+from .eligibility import check_eligibility
 from .email_alerts import import_email_alerts
 from .job_link import JobLinkError, fetch_job_from_link
 
@@ -30,6 +31,12 @@ def ai_error_text(error):
 class JobApplicationViewSet(viewsets.ModelViewSet):
     queryset = JobApplication.objects.all()
     serializer_class = JobApplicationSerializer
+
+    def perform_create(self, serializer):
+        job = serializer.save()
+        # Saved from the extension or a link: the same job in "New jobs" is done
+        if job.url:
+            FoundJob.objects.filter(url=job.url).update(hidden=True)
 
 def basic_analysis(text, my_skills):
     """Analyze a posting with keyword matching (regex). Fast, free and always works."""
@@ -151,13 +158,16 @@ class SmartAnalyzeView(generics.GenericAPIView):
             )
 
         my_skills = get_my_skills()
+        eligibility = check_eligibility(text, Profile.get_current().application_info)
         try:
             result = analyze_with_ai(text, my_skills, get_my_background())
             result["source"] = "ai"
+            result["eligibility"] = eligibility
             return Response(result)
         except Exception:
             basic = basic_analysis(text, my_skills)
             return Response({
+                "eligibility": eligibility,
                 "source": "basic",
                 "location": basic["location"],
                 "job_type": basic["job_type"],
