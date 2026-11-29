@@ -19,7 +19,7 @@ import tempfile
 from docx import Document
 
 from .ai_analyzer import ask_gemini_json
-from .analyzer import find_skills
+from .analyzer import find_skills, find_skill_terms, term_in_text
 
 PROFILE_HEADING = "PROFESSIONAL PROFILE"
 SKILLS_HEADING = "TECHNICAL SKILLS"
@@ -31,6 +31,7 @@ STRICT RULES - the CV must stay 100% truthful:
 - Use ONLY facts that appear in the CV below. Never add skills, tools, experience,
   courses or numbers that are not in the CV.
 - Where the CV really shows something the posting asks for, use the posting's own words.
+  ATS systems search for the exact words. {same_skill_lines}
 - "title": a short headline for the job (max 90 characters), e.g.
   "Software Developer - C/C++, Python & Linux". Only skills from the CV.
 - "profile": rewrite the professional profile for this job, in at most {max_words} words.
@@ -123,11 +124,43 @@ def unsupported_skills(text, cv_text):
     return [s for s in find_skills(text) if s not in cv_skills]
 
 
+def other_names(posting, cv_text):
+    """Skills the CV has, but under a different name than the posting uses.
+
+    [("version control", "git")] - the posting says "version control", the CV says "git".
+    """
+    in_posting, in_cv = find_skill_terms(posting), find_skill_terms(cv_text)
+    return [(term, in_cv[skill]) for skill, term in in_posting.items()
+            if skill in in_cv and not term_in_text(term, cv_text)]
+
+
+def ats_keywords(posting, cv_text):
+    """For each skill in the posting: is it in the CV with the same words?
+
+    status "same" - the CV uses the posting's words; "other_name" - the CV has it under
+    another name (an ATS may miss it); "missing" - not in the CV, so it was not added.
+    """
+    in_cv = find_skill_terms(cv_text)
+    report = []
+    for skill, term in find_skill_terms(posting).items():
+        if skill not in in_cv:
+            report.append({"skill": skill, "term": term, "status": "missing"})
+        elif term_in_text(term, cv_text):
+            report.append({"skill": skill, "term": term, "status": "same"})
+        else:
+            report.append({"skill": skill, "term": term, "status": "other_name", "cv_term": in_cv[skill]})
+    return report
+
+
 def tailor_cv(docx_bytes, posting):
     """Ask the AI for a tailored title, profile and skills order. Returns a proposal."""
     template = read_template(docx_bytes)
     max_words = round(len(template["profile"].split()) * 1.1)
+    pairs = other_names(posting, template["full_text"])
+    same_skill_lines = " ".join(f'The CV\'s "{cv}" is what the posting calls "{term}" - '
+                                f'write "{term}" in the title or profile.' for term, cv in pairs)
     prompt = TAILOR_PROMPT.format(
+        same_skill_lines=same_skill_lines,
         max_words=max_words,
         title=template["title"],
         profile=template["profile"],
@@ -152,10 +185,13 @@ def tailor_cv(docx_bytes, posting):
         else:
             skills.append(line)  # the AI changed the items - keep the original order
 
+    # The CV as it will be after the changes, to check which of the posting's words are in it
+    tailored_text = template["full_text"].replace(template["profile"], profile) + "\n" + title
     return {
         "title": title,
         "profile": profile,
         "skills": skills,
+        "ats_keywords": ats_keywords(posting, tailored_text),
         "unsupported_skills": unsupported_skills(f"{title}\n{profile}", template["full_text"]),
         "warnings": warnings,
     }

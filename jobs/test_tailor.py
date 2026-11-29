@@ -111,3 +111,26 @@ def test_upload_template_rejects_pdf():
     upload = SimpleUploadedFile("cv.pdf", b"%PDF-1.4")
     response = APIClient().post("/api/profile/upload-template/", {"cv": upload}, format="multipart")
     assert response.status_code == 400
+
+
+def test_ats_keywords():
+    report = cv_tailor.ats_keywords("We use Python, version control and Kubernetes", "Python, Git, Linux")
+    by_skill = {k["skill"]: k for k in report}
+    assert by_skill["python"]["status"] == "same"
+    assert by_skill["git"] == {"skill": "git", "term": "version control", "status": "other_name", "cv_term": "git"}
+    assert by_skill["kubernetes"]["status"] == "missing"
+
+
+def test_tailor_tells_the_ai_the_postings_words(monkeypatch):
+    prompts = []
+
+    def fake_ai(prompt):
+        prompts.append(prompt)
+        return {"title": "Developer", "profile": "Student with Python and version control. Available 2-3 days per week."}
+
+    monkeypatch.setattr(cv_tailor, "ask_gemini_json", fake_ai)
+    proposal = cv_tailor.tailor_cv(make_template(), "Python and version control")
+    assert 'The CV\'s "git" is what the posting calls "version control"' in prompts[0]
+    assert proposal["unsupported_skills"] == []  # git is in the CV under another name
+    statuses = {k["skill"]: k["status"] for k in proposal["ats_keywords"]}
+    assert statuses == {"python": "same", "git": "same"}  # the new profile uses the posting's words
