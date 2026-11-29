@@ -100,6 +100,7 @@ class WatchedCompany(models.Model):
         LEVER = "LEVER", "Lever"
         LEVER_EU = "LEVER_EU", "Lever (EU)"
         SMARTRECRUITERS = "SMARTRECRUITERS", "SmartRecruiters"
+        COMEET = "COMEET", "Comeet"
 
     name = models.CharField(max_length=200)
     source = models.CharField(max_length=20, choices=Source.choices)
@@ -128,6 +129,8 @@ class FoundJob(models.Model):
     hidden = models.BooleanField(default=False)  # the user saved or hid it
     seen = models.BooleanField(default=False)    # shown as "NEW" until the user saw it
     closed = models.BooleanField(default=False)  # the company doesn't publish it anymore
+    # Where it came from when not from a followed company, e.g. "LinkedIn email"
+    origin = models.CharField(max_length=50, blank=True)
     found_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

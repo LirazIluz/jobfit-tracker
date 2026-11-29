@@ -65,6 +65,9 @@ def test_non_tech_student_jobs_are_skipped():
     assert not is_student_job({"title": "Front Desk Coordinator (Student Position)"})
     assert not is_student_job({"title": "Marketing Intern"})
     assert not is_student_job({"title": "HR Student"})
+    assert not is_student_job({"title": "AI Researcher (AV) Internship (PhD Student)"})
+    assert not is_student_job({"title": "Part-Time Software Engineering PhD Intern, 2027"})
+    assert not is_student_job({"title": "Algorithm Engineer - M.Sc. Student"})
     # Technical jobs stay, even with words that look similar
     assert is_student_job({"title": "Product Security Student"})
     assert is_student_job({"title": "Data Analyst Student"})

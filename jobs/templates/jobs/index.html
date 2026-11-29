@@ -202,10 +202,11 @@
 
         <details class="box" id="companies-box">
             <summary><b>Companies I follow</b> <span id="companies-count" class="hint"></span></summary>
-            <p class="hint">Works with companies whose job pages are on Lever, Greenhouse or SmartRecruiters
-               (the link contains <b>lever.co</b>, <b>greenhouse.io</b> or <b>smartrecruiters.com</b>).
+            <p class="hint">Works with companies whose job pages are on Lever, Greenhouse, SmartRecruiters or Comeet
+               (the link contains <b>lever.co</b>, <b>greenhouse.io</b>, <b>smartrecruiters.com</b> or <b>comeet.com/jobs</b>).
                Paste a link to one of their job pages - the type is detected automatically.
-               Workday sites (NVIDIA, Intel), LinkedIn and Google block automatic reading - use the browser extension there.</p>
+               For LinkedIn and Workday sites (NVIDIA, Intel), turn on their job alert emails and connect your
+               mailbox (see "Job alert emails" in the README) - or use the browser extension.</p>
             <div id="companies"></div>
             <label class="hint" for="company-name">Company name</label>
             <input id="company-name" placeholder="e.g. Mobileye">
@@ -433,7 +434,7 @@
         const visible = foundJobs.filter(job =>
             (cities.length === 0 || cities.some(c => job.location.toLowerCase().includes(c))) &&
             (!onlyNew || !job.seen) &&
-            (!onlyTech || job.fit_score !== null));
+            (!onlyTech || job.fit_score !== null || !job.description));  // no description: not checked yet
         if (sortBy === "newest") {
             visible.sort((a, b) => (b.found_at || "").localeCompare(a.found_at || ""));
         } else {
@@ -454,9 +455,13 @@
 
         for (const job of visible) {
             const card = el("div", null, "job-card");
-            const fit = el("div", job.fit_score !== null ? job.fit_score + "%" : "–", "job-fit " + fitClass(job.fit_score));
+            const noDescription = !job.description;
+            const fit = el("div", job.fit_score !== null ? job.fit_score + "%" : noDescription ? "?" : "–",
+                           "job-fit " + fitClass(job.fit_score));
             const skills = job.skills_found || [];
-            fit.title = job.fit_score === null
+            fit.title = noDescription
+                ? "The email has only the title - open the job and analyze it with the JobFit extension"
+                : job.fit_score === null
                 ? "No technical skills found in this posting"
                 : `You have ${skills.length - (job.skills_missing || []).length} of the ${skills.length} skills it mentions`;
             card.appendChild(fit);
@@ -470,7 +475,8 @@
                 link.rel = "noopener";
             }
             main.appendChild(link);
-            main.appendChild(el("div", [job.company, job.location || "Unknown location", foundAgo(job.found_at)]
+            main.appendChild(el("div", [job.company, job.location || "Unknown location", foundAgo(job.found_at),
+                                        job.origin ? "via " + job.origin : ""]
                 .filter(x => x).join(" · "), "job-meta"));
 
             if (skills.length) {
@@ -483,7 +489,14 @@
                 main.appendChild(skillsLine);
             }
 
-            main.appendChild(makeButton("🚀 Apply", () => openJob(job), "green"));
+            if (noDescription) {
+                // Only the title came in the email: open the job, the extension analyzes it there
+                main.appendChild(makeButton("🔗 Open job", () => {
+                    if (job.url.startsWith("https://")) window.open(job.url, "_blank", "noopener");
+                }, "green"));
+            } else {
+                main.appendChild(makeButton("🚀 Apply", () => openJob(job), "green"));
+            }
             main.appendChild(makeButton("☆ Save for later", () => saveFoundJob(job, "SAVED"), "light"));
             main.appendChild(makeButton("Hide", async () => {
                 await fetch(`/api/found-jobs/${job.id}/`, {
@@ -579,7 +592,8 @@
             message.textContent = "Error: " + errorText(data);
             return;
         }
-        message.textContent = `Found ${data.new_jobs} new student positions.` +
+        message.textContent = `Found ${data.new_jobs} new student positions` +
+            (data.email_configured ? ` (${data.email_jobs} from email alerts).` : ".") +
             (data.closed_jobs ? ` ${data.closed_jobs} closed (removed from the list).` : "") +
             (data.errors.length ? " Problems: " + data.errors.join("; ") : "");
         loadCompanies();

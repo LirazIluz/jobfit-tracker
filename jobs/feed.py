@@ -4,10 +4,16 @@ Many companies publish their open positions through the public APIs of their
 recruiting systems (Greenhouse, Lever, SmartRecruiters). These APIs are meant to be
 read by other sites, so no scraping is needed.
 
+Comeet (used by many Israeli companies) renders each company's open positions into its
+public careers page as JSON (COMPANY_POSITIONS_DATA), which is read here. It is less
+stable than an API: if Comeet changes the page, the company shows an error.
+
 Workday (NVIDIA, Intel, Marvell) and LinkedIn have no public API and block automatic
-requests, so they are not supported here - use the browser extension for them.
+requests, so they are not supported here - use the browser extension for them, or
+their email alerts (see email_alerts.py).
 """
 import html
+import json
 import re
 
 import requests
@@ -27,7 +33,8 @@ NON_TECH_TITLE = re.compile(
     r"finance|financial|payroll|bookkeep\w*|legal|paralegal|lawyer|recruit\w*|talent acquisition|"
     r"human resources|hr|people operations|office|front desk|receptionist|public relations|pr|"
     r"communications?|social media|content|copywrit\w*|customer success|customer support|procurement|"
-    r"purchasing|logistics|administrative|admin assistant)(?![a-z])",
+    r"purchasing|logistics|administrative|admin assistant|pmo|project management office|"
+    r"phd|ph\.d|msc|m\.sc|master'?s|postdoc)(?![a-z])",  # graduate degrees: not for B.Sc. students
     re.IGNORECASE,
 )
 
@@ -45,6 +52,7 @@ GREENHOUSE_JOB_PAGES = {
     "GREENHOUSE_EU": "https://job-boards.eu.greenhouse.io/{slug}",
 }
 SMARTRECRUITERS_API = "https://api.smartrecruiters.com/v1/companies/{slug}/postings"
+COMEET_PAGE = "https://www.comeet.com/jobs/{slug}"  # slug = "company-name/UID", e.g. "acme/A1.00B"
 
 
 def html_to_text(raw):
@@ -130,15 +138,73 @@ def load_description(job):
     """Load the description of a new job whose list didn't include it."""
     if job.get("description") is not None:
         return
+    if job.get("details_kind") == "comeet_page":
+        job["description"] = comeet_position_description(job["details_url"])
+        return
     response = requests.get(job["details_url"], headers=HEADERS, timeout=TIMEOUT)
     response.raise_for_status()
     job["description"] = parse_smartrecruiters_details(response.json())
+
+
+def comeet_position_description(url):
+    """The description from a Comeet job page: its JobPosting data for Google,
+    or the "details" list that the page keeps for the position."""
+    from .job_link import find_job_posting_data  # here: job_link imports this module
+
+    response = requests.get(url, headers={"Accept": "text/html", "User-Agent": HEADERS["User-Agent"]},
+                            timeout=TIMEOUT)
+    response.raise_for_status()
+    page = response.text
+    posting = find_job_posting_data(page)
+    if posting and posting.get("description"):
+        return html_to_text(posting["description"])
+    match = re.search(r'"details"\s*:\s*(?=\[)', page)
+    if match:
+        details, _ = json.JSONDecoder().raw_decode(page[match.end():])
+        return "\n".join(html_to_text(d.get("value", "")) for d in details if isinstance(d, dict)).strip()
+    return ""
+
+
+def parse_comeet_page(page):
+    """The positions that a Comeet careers page holds in COMPANY_POSITIONS_DATA."""
+    match = re.search(r"COMPANY_POSITIONS_DATA\s*=\s*", page)
+    if not match:
+        raise ValueError("No positions found on the Comeet page (the page format may have changed)")
+    # raw_decode reads exactly one JSON value and ignores the rest of the script
+    positions, _ = json.JSONDecoder().raw_decode(page[match.end():])
+    jobs = []
+    for position in positions:
+        location = position.get("location") or {}
+        place = location.get("name") or ", ".join(
+            p for p in [location.get("city"), location.get("country")] if p)
+        details = [html_to_text(d.get("value", "")) for d in position.get("details") or []
+                   if isinstance(d, dict)]
+        url = position.get("url_comeet_hosted_page") or position.get("url_active_page") or ""
+        description = "\n".join(d for d in details if d)
+        job = {"title": position.get("name", ""), "url": url, "location": place or "",
+               "description": description}
+        if not description:
+            # The careers page often lists positions without their text: it is
+            # loaded from the job's own page, only for jobs that are new
+            job.update(description=None, details_url=url, details_kind="comeet_page")
+        jobs.append(job)
+    return jobs
+
+
+def fetch_comeet(slug):
+    response = requests.get(COMEET_PAGE.format(slug=slug),
+                            headers={"Accept": "text/html", "User-Agent": HEADERS["User-Agent"]},
+                            timeout=TIMEOUT)
+    response.raise_for_status()
+    return parse_comeet_page(response.text)
 
 
 def fetch_company_jobs(source, slug):
     """Return all open positions of one company as a list of dicts."""
     if source == "SMARTRECRUITERS":
         return fetch_smartrecruiters(slug)
+    if source == "COMEET":
+        return fetch_comeet(slug)
     url = API_URLS[source].format(slug=slug)
     response = requests.get(url, timeout=TIMEOUT)
     response.raise_for_status()  # 404 = wrong company name (slug)
@@ -187,7 +253,7 @@ def refresh_feed(my_skills):
             if not known:
                 # Maybe a job we know whose link changed: same title, and its old link is gone.
                 # (Not just "same title" - a company can have two "Software Student" jobs.)
-                known = (FoundJob.objects.filter(company=company.name, title=job["title"][:300])
+                known = (FoundJob.objects.filter(company=company.name, title=job["title"][:300], origin="")
                          .exclude(url__in=open_urls).first())
             if known:
                 # Same job: update its link (it may have changed) and reopen it if needed
@@ -217,6 +283,7 @@ def refresh_feed(my_skills):
             new_jobs += 1
 
         # Jobs of this company that are no longer published were closed
-        closed_jobs += (FoundJob.objects.filter(company=company.name, closed=False)
+        # (only jobs from this feed - a job of the same company from an email alert stays)
+        closed_jobs += (FoundJob.objects.filter(company=company.name, closed=False, origin="")
                         .exclude(url__in=open_urls).update(closed=True))
     return {"new_jobs": new_jobs, "closed_jobs": closed_jobs, "errors": errors}

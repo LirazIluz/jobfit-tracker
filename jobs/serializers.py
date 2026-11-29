@@ -1,3 +1,5 @@
+import re
+
 from rest_framework import serializers
 from .models import JobApplication, Profile, WatchedCompany, FoundJob
 from .cv_parser import normalize_skills
@@ -86,6 +88,10 @@ class UploadCVSerializer(serializers.Serializer):
     cv = serializers.FileField()
 
 
+# comeet.com/jobs/<company-name>/<company UID like 98.008>, also on comeet.co
+COMEET_LINK = re.compile(r"comeet\.com?/jobs/([a-z0-9-]+)/([0-9a-f]{2}\.[0-9a-f]{3})", re.IGNORECASE)
+
+
 class WatchedCompanySerializer(serializers.ModelSerializer):
     class Meta:
         model = WatchedCompany
@@ -104,6 +110,15 @@ class WatchedCompanySerializer(serializers.ModelSerializer):
                 {"slug": "Workday sites (NVIDIA, Intel...) block automatic reading. "
                          "Use the browser extension on their job pages instead."}
             )
+
+        comeet = COMEET_LINK.search(raw)
+        if comeet:
+            data["source"] = "COMEET"
+            data["slug"] = f"{comeet.group(1).lower()}/{comeet.group(2).upper()}"
+            return data
+        if data.get("source") == "COMEET":
+            raise serializers.ValidationError(
+                {"slug": "For Comeet paste a link to the careers page, e.g. comeet.com/jobs/acme/A1.00B"})
 
         slug = raw
         for domain, source in [("jobs.eu.lever.co/", "LEVER_EU"),

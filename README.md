@@ -15,7 +15,8 @@ automates this.
 
 ### Find jobs
 - **Today** – the first thing you see: how many new jobs arrived, upcoming interviews and other next steps, applications waiting 14+ days for an answer (time for a follow-up email) and saved jobs you haven't applied to yet
-- **Automatic job feed** – follow companies that publish their jobs on Greenhouse, Lever or SmartRecruiters (for example Mobileye on Lever). "Find new jobs" fetches their open positions through the public job-board APIs and keeps only student/intern roles in tech (marketing, PR, HR and finance student jobs are skipped). Jobs that the company stopped publishing are marked as closed and removed. Can also run as a command: `python manage.py fetch_jobs`
+- **Automatic job feed** – follow companies that publish their jobs on Greenhouse, Lever, SmartRecruiters or Comeet (for example Mobileye on Lever). "Find new jobs" fetches their open positions through the public job-board APIs and keeps only student/intern roles in tech (marketing, PR, HR and finance student jobs are skipped). Jobs that the company stopped publishing are marked as closed and removed. Can also run as a command: `python manage.py fetch_jobs`
+- **Job alert emails** – LinkedIn and Workday sites (NVIDIA, Intel) don't allow reading their jobs, but they send job alerts by email. JobFit reads those emails (read-only, only from known alert senders) and adds the student jobs to the feed
 - **Clear job cards** – fit score in color (green / orange / grey), the skills you have and the ones you're missing, when the job was found, sort by best fit or newest, a city filter, an "Only tech" filter and "NEW" marks
 - **Job from a link** – paste a link instead of the text: Lever, Greenhouse and SmartRecruiters links are read through their APIs, other career pages through the JobPosting data they publish for Google. Sites that don't allow it (LinkedIn, Workday) get a message to use the extension
 - **Browser extension** – on any job page (LinkedIn, NVIDIA, Intel, company sites), one click analyzes the page and saves the job
@@ -41,7 +42,7 @@ automates this.
 - **Reliable AI calls** – when Gemini is busy, JobFit waits longer before each new attempt (exponential backoff) and then switches to a second model
 - **Security** – XSS protection in the interface (`textContent` only), SSRF protection when reading links, API keys and personal details only in local files
 - **Works on a phone** – the layout adapts to small screens, and keyboard users see where the focus is
-- **Automated tests** – 86 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
+- **Automated tests** – 100 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
 
 ## Tech Stack
 
@@ -147,6 +148,29 @@ After updating the extension's files, click the reload button (↻) of JobFit in
 The extension reads only the page you are on when you click it (`activeTab`) and talks
 only to the local server (`http://127.0.0.1:8000`). It can also fill forms inside
 Greenhouse and Lever frames, which many company career pages embed.
+
+## Job Alert Emails
+
+To get jobs from LinkedIn and from Workday sites (NVIDIA, Intel, Marvell) into the feed:
+
+1. Create job alerts on those sites (for example "Student" + "Israel" on LinkedIn, or a saved
+   search on a company's Workday careers site), sent to your Gmail.
+2. In your Google account, turn on 2-Step Verification and create an **app password**
+   (Google Account → Security → App passwords). It is a separate password that only lets
+   JobFit read mail, and you can delete it at any time.
+3. Add to `.env` (never commit this file):
+
+```
+EMAIL_ADDRESS=you@gmail.com
+EMAIL_APP_PASSWORD=your_app_password
+```
+
+"Find new jobs" then also reads alert emails from the last 14 days. Jobs from emails have only
+a title, so their fit shows "?" - open the job and analyze it with the browser extension.
+
+JobFit opens the mailbox read-only (emails stay unread), opens only emails from known alert
+senders (`jobalerts-noreply@linkedin.com`, `myworkday.com`, `amazon.jobs` - change them with
+`ALERT_SENDERS` in `.env`) and stores only the title, company, location and link of each job.
 
 ## Running Tests
 
@@ -292,6 +316,22 @@ before "name", and "email address" before "address". Two things were less obviou
 
 The personal details are saved only in the local database, not in the code or on GitHub.
 
+### Jobs from sites that don't allow reading them
+
+LinkedIn and Workday block automatic requests, and I decided not to work around that. But
+both send job alerts by email - a channel meant for the user. So JobFit reads the alert emails
+with IMAP: read-only, only from known senders (the sender is checked again after the search,
+because IMAP's FROM search matches anywhere in the header), and it keeps only the job's title,
+company, location and link. LinkedIn links carry tracking parameters that change in every email,
+so the job id is used to build one clean link - otherwise the same job would be added again
+from every alert. The app password lives only in `.env`, and the tests remove the email
+settings so they never connect to a real mailbox.
+
+Comeet (used by many Israeli companies) has a careers API, but it is meant for each company's
+own website and needs the company's token. Instead, JobFit reads the company's public Comeet
+careers page, which holds the open positions as JSON (`COMPANY_POSITIONS_DATA`).
+`json.JSONDecoder().raw_decode` reads exactly that one value from the middle of the script.
+
 ### Preventing XSS in the interface
 
 Results were inserted into the page with `innerHTML`, so text from a job posting,
@@ -305,7 +345,7 @@ shown as plain text.
 - [x] Docker and GitHub Actions CI
 - [x] AI-based posting analysis (LLM)
 - [x] CV upload and skills extraction
-- [x] Automatic job feed (Greenhouse, Lever, SmartRecruiters) and a browser extension
+- [x] Automatic job feed (Greenhouse, Lever, SmartRecruiters, Comeet, job alert emails) and a browser extension
 - [x] One-click "ready to apply", follow-up reminders and a simpler tabbed interface
 - [ ] Send a daily summary of new jobs by email
 - [ ] Deploy to the cloud

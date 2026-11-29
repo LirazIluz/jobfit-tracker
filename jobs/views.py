@@ -16,6 +16,7 @@ from django.http import HttpResponse
 from django.shortcuts import render
 from .ai_analyzer import analyze_with_ai
 from .cv_parser import extract_text_from_pdf, extract_profile_with_ai
+from .email_alerts import import_email_alerts
 from .job_link import JobLinkError, fetch_job_from_link
 
 MAX_CV_SIZE = 5 * 1024 * 1024  # 5 MB
@@ -192,7 +193,13 @@ class FoundJobViewSet(mixins.ListModelMixin,
 
     @action(detail=False, methods=["post"])
     def refresh(self, request):
-        return Response(refresh_feed(get_my_skills()))
+        result = refresh_feed(get_my_skills())
+        emails = import_email_alerts()
+        result["new_jobs"] += emails["new_jobs"]
+        result["email_jobs"] = emails["new_jobs"]
+        result["email_configured"] = emails["configured"]
+        result["errors"] += emails["errors"]
+        return Response(result)
 
     @action(detail=False, methods=["post"], url_path="mark-seen")
     def mark_seen(self, request):
