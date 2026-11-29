@@ -27,10 +27,10 @@ def test_normalize_skills():
 
 
 def test_redact_contact_info():
-    text = "Liraz | Phone: 055-6644417 | Email: liraz@example.com | C++ 17, Python 3"
+    text = "Dana | Phone: 050-1234567 | Email: dana@example.com | C++ 17, Python 3"
     clean = redact_contact_info(text)
-    assert "6644417" not in clean
-    assert "liraz@example.com" not in clean
+    assert "1234567" not in clean
+    assert "dana@example.com" not in clean
     assert "C++ 17, Python 3" in clean
     assert "2024 - 2028" in redact_contact_info("B.Sc. 2024 - 2028")
 

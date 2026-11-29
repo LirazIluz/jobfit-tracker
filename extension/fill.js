@@ -99,8 +99,22 @@ function jobfitFillForm(info, savedAnswers) {
     // ---------- saved answers ----------
     // A question matches a saved answer when its text contains the saved words,
     // e.g. "family member" matches "Do you have a family member working at Mobileye?"
+    // The text of the question around a field: go up from the field while the
+    // container still holds only this one visible field (hidden inputs don't count)
+    function questionText(field) {
+        let text = "";
+        let node = field.parentElement;
+        for (let level = 0; node && level < 6; level++, node = node.parentElement) {
+            const fields = [...node.querySelectorAll("input, textarea, select")]
+                .filter(f => f.type !== "hidden" && f.getClientRects().length);
+            if (fields.length > 1 && !(field.type === "radio" && fields.every(f => f.name === field.name))) break;
+            text = node.textContent;
+        }
+        return text.slice(0, 600).toLowerCase();
+    }
+
     function savedAnswerFor(field) {
-        const text = describe(field, true).join(" ").replace(/\s+/g, " ");
+        const text = (describe(field, true).join(" ") + " " + questionText(field)).replace(/\s+/g, " ");
         for (const item of savedAnswers) {
             if (text.includes(item.question.toLowerCase())) return item;
         }
@@ -155,9 +169,7 @@ function jobfitFillForm(info, savedAnswers) {
     }
     for (const radios of Object.values(groups)) {
         if (radios.some(r => r.checked) || !radios[0].getClientRects().length) continue;
-        const container = radios[0].closest("fieldset, .application-question, li, .field") || radios[0].parentElement;
-        const legend = container.querySelector("legend, label, .application-label");
-        const text = ((legend ? legend.textContent : "") + " " + container.textContent.slice(0, 400)).toLowerCase();
+        const text = questionText(radios[0]).replace(/\s+/g, " ");
         const item = savedAnswers.find(a => text.includes(a.question.toLowerCase()));
         if (!item) continue;
         const labels = radios.map(r => ({ text: (r.labels && r.labels[0] ? r.labels[0].textContent : r.value) || "" }));
