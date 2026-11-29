@@ -102,6 +102,22 @@ def title_estimate(title, my_skills=None):
     return fit_score(skills, my_skills)
 
 
+# Words that job sites show on a posting that no longer accepts applications
+CLOSED_POSTING = re.compile(
+    r"(not currently|no longer) accepting applications"
+    r"|this (job|position|posting) (is|has been) (closed|filled|expired)"
+    r"|(job|position|posting) is no longer available"
+    r"|job (posting )?has expired"
+    r"|המשרה (כבר )?(אינה|לא) (זמינה|פעילה)",
+    re.IGNORECASE,
+)
+
+
+def posting_closed(text):
+    """True if the page says that the job doesn't accept applications anymore."""
+    return bool(CLOSED_POSTING.search(text))
+
+
 def find_location(text):
     """Return the first city from CITIES that appears in the text, or ""."""
     text_lower = text.lower()

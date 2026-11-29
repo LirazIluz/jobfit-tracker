@@ -20,7 +20,7 @@ automates this.
 - **Entry requirements check** – finds requirements like "graduation by 2027 – a must", "at least 3 semesters left", "GPA 85+", "3rd–5th semester", "3 days a week" or "B.Sc. in Electrical Engineering" in the posting and compares them with your profile: ✓ when you meet them, ⚠️ when you don't (for example "graduation by 2027 required (yours: 2028)")
 - **Clear job cards** – fit score in color (green / orange / grey; jobs from alert emails get a guess from the title, like "~70%", until you analyze them), the requirements check, the skills you have and the ones you're missing, when the job was found, sort by best match (skills fit, requirements you don't meet, your city) or newest, a city filter, an "Only tech" filter and "NEW" marks
 - **Job from a link** – paste a link instead of the text: Lever, Greenhouse and SmartRecruiters links are read through their APIs, other career pages through the JobPosting data they publish for Google. Sites that don't allow it (LinkedIn, Workday) get a message to use the extension
-- **Browser extension** – on any job page (LinkedIn, NVIDIA, Intel, company sites), one click analyzes the page and saves the job
+- **Browser extension** – on any job page (LinkedIn, NVIDIA, Intel, company sites), one click analyzes the page and saves the job. When the page says "No longer accepting applications", it warns you and takes the job off the New jobs list
 
 ### Decide
 - **CV upload** – upload your CV (PDF) and an LLM extracts your skills into a profile, which all the analyses use. You can fix the skills by hand. The PDF itself is not stored
@@ -44,7 +44,7 @@ automates this.
 - **Reliable AI calls** – when Gemini is busy, JobFit waits longer before each new attempt (exponential backoff) and then switches to a second model
 - **Security** – XSS protection in the interface (`textContent` only), SSRF protection when reading links, API keys and personal details only in local files
 - **Works on a phone** – the layout adapts to small screens, and keyboard users see where the focus is
-- **Automated tests** – 123 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
+- **Automated tests** – 127 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
 
 ## Tech Stack
 

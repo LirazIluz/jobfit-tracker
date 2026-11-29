@@ -3,7 +3,7 @@ from .models import JobApplication, Profile, WatchedCompany, FoundJob, get_my_sk
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser
-from .analyzer import find_location, find_job_type, find_skills, fit_score, has_skill
+from .analyzer import find_location, find_job_type, find_skills, fit_score, has_skill, posting_closed
 from rest_framework import generics
 from .serializers import (
     JobApplicationSerializer, AnalyzeSerializer, ProfileSerializer, UploadCVSerializer,
@@ -159,14 +159,23 @@ class SmartAnalyzeView(generics.GenericAPIView):
 
         my_skills = get_my_skills()
         eligibility = check_eligibility(text, Profile.get_current().application_info)
+
+        # "No longer accepting applications": warn, and take the job off the New jobs list
+        closed = posting_closed(text)
+        url = str(request.data.get("url", ""))
+        if closed and url:
+            FoundJob.objects.filter(url=url).update(closed=True)
+
         try:
             result = analyze_with_ai(text, my_skills, get_my_background())
             result["source"] = "ai"
             result["eligibility"] = eligibility
+            result["closed"] = closed
             return Response(result)
         except Exception:
             basic = basic_analysis(text, my_skills)
             return Response({
+                "closed": closed,
                 "eligibility": eligibility,
                 "source": "basic",
                 "location": basic["location"],

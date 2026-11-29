@@ -190,3 +190,13 @@ def test_required_skill_is_not_also_nice_to_have(monkeypatch):
     })
     result = ai_analyzer.analyze_with_ai("posting", my_skills=["python", "git"])
     assert result["nice_to_have"] == ["docker"]
+
+
+def test_two_names_of_one_skill_are_shown_once(monkeypatch):
+    """The AI listed "version control" and "git" - the same skill, shown once."""
+    monkeypatch.setattr(ai_analyzer, "ask_gemini_json", lambda prompt: {
+        "required_skills": ["python"], "skills_missing": [],
+        "nice_to_have": ["version control", "firmware", "Git"], "nice_missing": ["firmware"],
+    })
+    result = ai_analyzer.analyze_with_ai("posting", my_skills=["python", "git"])
+    assert result["nice_to_have"] == ["version control", "firmware"]

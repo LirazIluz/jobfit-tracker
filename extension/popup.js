@@ -99,7 +99,7 @@ async function analyzeCurrentPage() {
         response = await fetch(`${API}/analyze-smart/`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: pageText }),
+            body: JSON.stringify({ text: pageText, url: pageUrl }),
         });
     } catch (err) {
         resultDiv.textContent = "Can't reach JobFit. Is the server running? (python manage.py runserver)";
@@ -113,6 +113,10 @@ async function analyzeCurrentPage() {
 
     analysis = data;
     resultDiv.textContent = "";
+    if (data.closed) {
+        addParagraph(resultDiv, "⛔ This job no longer accepts applications. " +
+            "It was removed from your New jobs list.", "closed");
+    }
     const ai = data.source === "ai";
     addParagraph(resultDiv, `${data.fit_score}% fit` + (ai ? " ✨" : ""), "score");
     addParagraph(resultDiv, ai ? "AI analysis" : "Basic analysis (the AI is not available)", "hint");

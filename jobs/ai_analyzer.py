@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import errors, types
 
-from .analyzer import MY_SKILLS, has_skill
+from .analyzer import MY_SKILLS, canonical_skill, has_skill
 
 load_dotenv()
 
@@ -68,6 +68,16 @@ VAGUE_WORDS = {"ai", "coding", "programming", "technical", "software", "code","p
 def clean_skills(skills):
     """Remove vague words that are not real technical skills."""
     return [s for s in skills if s.strip().lower() not in VAGUE_WORDS]
+
+
+def one_per_skill(skills):
+    """Keep the first name of each skill: ["version control", "git"] -> ["version control"]."""
+    seen, kept = set(), []
+    for skill in skills:
+        if canonical_skill(skill) not in seen:
+            seen.add(canonical_skill(skill))
+            kept.append(skill)
+    return kept
 
 
 def remove_skills_she_has(missing, my_skills):
@@ -135,10 +145,13 @@ def analyze_with_ai(text, my_skills=None, background=None):
 
     for key in ["required_skills", "skills_missing", "nice_to_have", "nice_missing"]:
         result[key] = clean_skills(result.get(key, []))
-    # A skill that is required is not also "nice to have" (the AI sometimes lists it twice)
-    required = {skill.lower() for skill in result["required_skills"]}
-    result["nice_to_have"] = [s for s in result["nice_to_have"] if s.lower() not in required]
-    result["nice_missing"] = [s for s in result["nice_missing"] if s.lower() not in required]
+    # One item per skill: "git" and "version control" are the same skill (see SKILL_SYNONYMS),
+    # and a skill that is required is not also "nice to have" (the AI sometimes lists it twice)
+    for key in ["required_skills", "skills_missing", "nice_to_have", "nice_missing"]:
+        result[key] = one_per_skill(result[key])
+    required = {canonical_skill(skill) for skill in result["required_skills"]}
+    result["nice_to_have"] = [s for s in result["nice_to_have"] if canonical_skill(s) not in required]
+    result["nice_missing"] = [s for s in result["nice_missing"] if canonical_skill(s) not in required]
     result["skills_missing"] = remove_skills_she_has(result["skills_missing"], my_skills)
     result["nice_missing"] = remove_skills_she_has(result["nice_missing"], my_skills)
 
