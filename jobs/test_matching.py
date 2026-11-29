@@ -78,3 +78,30 @@ def test_feed_copy_replaces_the_email_copy(mailbox, monkeypatch):
 def test_two_alerts_with_the_same_job(mailbox):
     mailbox.extend([email_with("QA Student", "Blue Wave", 3), email_with("QA Student", "Blue Wave", 4)])
     assert APIClient().post("/api/found-jobs/refresh/").data["email_jobs"] == 1
+
+
+# ---------- a guess from the title (jobs from alert emails have no description) ----------
+
+def test_title_estimate_from_the_kind_of_job():
+    from jobs.analyzer import title_estimate
+    my_skills = ["python", "java", "c++", "sql", "git", "oop"]
+    assert title_estimate("Software Engineering Student", my_skills) == 100
+    assert title_estimate("Chip Design Student", my_skills) == 0
+    assert title_estimate("Student Position", my_skills) is None  # the title says nothing
+
+
+def test_title_estimate_uses_skills_named_in_the_title():
+    from jobs.analyzer import title_estimate
+    assert title_estimate("Kubernetes Student", ["python"]) == 0
+    assert title_estimate("Python Student", ["python"]) == 100
+
+
+@pytest.mark.django_db
+def test_title_estimate_is_sent_only_for_jobs_without_a_score():
+    from jobs.models import FoundJob
+    from rest_framework.test import APIClient
+    FoundJob.objects.create(company="A", title="Software Student", url="https://a.example/1", fit_score=None)
+    FoundJob.objects.create(company="B", title="Software Student", url="https://b.example/1", fit_score=55)
+    jobs = {job["company"]: job for job in APIClient().get("/api/found-jobs/").json()}
+    assert jobs["A"]["title_estimate"] is not None
+    assert jobs["B"]["title_estimate"] is None

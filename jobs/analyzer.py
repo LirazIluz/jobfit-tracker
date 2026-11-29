@@ -67,6 +67,41 @@ def has_skill(skill, my_skills):
     return canonical_skill(skill) in {canonical_skill(s) for s in my_skills}
 
 
+# What each kind of job usually asks for. Used to guess a score from the title alone
+# when there is no description (jobs from alert emails).
+TITLE_AREAS = [
+    (r"software|developer|programmer|full[ -]?stack|back[ -]?end|server", ["python", "java", "c++", "sql", "git", "oop"]),
+    (r"front[ -]?end|web|ui developer", ["javascript", "typescript", "react", "rest", "git"]),
+    (r"devops|cloud|infrastructure|\bsre\b|site reliability|\bit\b", ["linux", "bash", "docker", "kubernetes", "ci/cd", "aws"]),
+    (r"\bqa\b|quality|automation|\btest|validation engineer", ["python", "test automation", "testing", "linux", "debugging"]),
+    (r"\bdata\b|analyst|analytics|\bbi\b", ["python", "sql", "machine learning"]),
+    (r"algorithm|research", ["python", "c++", "machine learning"]),
+    (r"machine learning|\bml\b|\bai\b|deep learning|computer vision|\bnlp\b|\bllm", ["python", "machine learning", "llm"]),
+    (r"embedded|firmware|\bbsp\b|kernel|driver", ["c", "c++", "linux", "embedded", "debugging"]),
+    (r"verification|\bdv\b", ["verilog", "python", "debugging"]),
+    (r"hardware|chip|\bvlsi\b|asic|fpga|\brtl\b|physical design|\bboard|electrical", ["verilog", "embedded"]),
+    (r"network|security|cyber", ["networking", "tcp/ip", "linux", "python"]),
+]
+
+
+def title_estimate(title, my_skills=None):
+    """Guess a fit score (0-100) from the job title only, or None if the title says nothing.
+
+    Uses the skills named in the title ("Python Developer Student") together with the
+    skills that this kind of job usually asks for (TITLE_AREAS).
+    """
+    if my_skills is None:
+        my_skills = MY_SKILLS
+    skills = find_skills(title)
+    title_lower = title.lower()
+    for pattern, area_skills in TITLE_AREAS:
+        if re.search(pattern, title_lower):
+            skills += [s for s in area_skills if s not in skills]
+    if not skills:
+        return None
+    return fit_score(skills, my_skills)
+
+
 def find_location(text):
     """Return the first city from CITIES that appears in the text, or ""."""
     text_lower = text.lower()
@@ -88,18 +123,30 @@ def find_job_type(text):
     return ""
 
 
-def find_skills(text):
-    """Return a list of all KNOWN_SKILLS that appear in the text."""
-    text_lower = text.lower()
-    found = []
+def term_in_text(term, text):
+    """True if the skill name appears in the text as a whole word ("c" is not in "chip")."""
+    plural = "s?" if len(term) > 2 else ""
+    pattern = r"(?<![a-z0-9])" + re.escape(term) + plural + r"(?![a-z0-9+#])"
+    return re.search(pattern, text.lower()) is not None
+
+
+def find_skill_terms(text):
+    """Like find_skills, but also says which name the text uses for each skill.
+
+    {"git": "version control", "python": "python"} - the name as it is written, in lower case.
+    """
+    found = {}
     for skill in KNOWN_SKILLS:
         for name in [skill] + SKILL_SYNONYMS.get(skill, []):
-            plural = "s?" if len(name) > 2 else ""
-            pattern = r"(?<![a-z0-9])" + re.escape(name) + plural + r"(?![a-z0-9+#])"
-            if re.search(pattern, text_lower):
-                found.append(skill)  # always the main name
+            if term_in_text(name, text):
+                found[skill] = name
                 break
     return found
+
+
+def find_skills(text):
+    """Return a list of all KNOWN_SKILLS that appear in the text (always the main name)."""
+    return list(find_skill_terms(text))
 
 
 def fit_score(skills_found, my_skills=None):

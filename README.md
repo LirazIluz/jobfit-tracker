@@ -18,7 +18,7 @@ automates this.
 - **Automatic job feed** – follow companies that publish their jobs on Greenhouse, Lever, SmartRecruiters or Comeet (for example Mobileye on Lever). "Find new jobs" fetches their open positions through the public job-board APIs and keeps only student/intern roles in tech (marketing, PR, HR and finance student jobs are skipped). Jobs that the company stopped publishing are marked as closed and removed. Can also run as a command: `python manage.py fetch_jobs`
 - **Job alert emails** – LinkedIn and Workday sites (NVIDIA, Intel) don't allow reading their jobs, but they send job alerts by email. JobFit reads those emails (read-only, only from known alert senders) and adds the student jobs to the feed
 - **Entry requirements check** – finds requirements like "graduation by 2027 – a must", "at least 3 semesters left", "GPA 85+", "3rd–5th semester", "3 days a week" or "B.Sc. in Electrical Engineering" in the posting and compares them with your profile: ✓ when you meet them, ⚠️ when you don't (for example "graduation by 2027 required (yours: 2028)")
-- **Clear job cards** – fit score in color (green / orange / grey), the requirements check, the skills you have and the ones you're missing, when the job was found, sort by best match (skills fit, requirements you don't meet, your city) or newest, a city filter, an "Only tech" filter and "NEW" marks
+- **Clear job cards** – fit score in color (green / orange / grey; jobs from alert emails get a guess from the title, like "~70%", until you analyze them), the requirements check, the skills you have and the ones you're missing, when the job was found, sort by best match (skills fit, requirements you don't meet, your city) or newest, a city filter, an "Only tech" filter and "NEW" marks
 - **Job from a link** – paste a link instead of the text: Lever, Greenhouse and SmartRecruiters links are read through their APIs, other career pages through the JobPosting data they publish for Google. Sites that don't allow it (LinkedIn, Workday) get a message to use the extension
 - **Browser extension** – on any job page (LinkedIn, NVIDIA, Intel, company sites), one click analyzes the page and saves the job
 
@@ -30,7 +30,7 @@ automates this.
 
 ### Apply
 - **🚀 Apply** – one button on every job: a tailored CV (PDF when Microsoft Word is installed, otherwise Word), the job saved as "Applied" with the date, and a link straight to the application form
-- **Tailored CV for every job** – the AI rewrites only the title and the profile with the job's wording and reorders the skills. You review and edit the changes. The code blocks any skill that is not in your original CV
+- **Tailored CV for every job** – the AI rewrites only the title and the profile with the job's wording and reorders the skills. You review and edit the changes. The code blocks any skill that is not in your original CV. An **ATS keywords** line shows which of the posting's skill words are in the CV: ✓ same words, ⚠️ you have it under another name ("Git" vs. "version control"), ✗ not in your CV (and not added)
 - **Fill application forms** – save your details once and the extension fills the empty fields it recognizes (name, email, phone, LinkedIn, GitHub, university, GPA...). It never submits - you check the form and click Submit
 - **Saved answers** – answers to questions that repeat in forms ("family member working here?", "visa sponsorship?", "how did you hear about us?"). When a question contains your saved words, the extension chooses your answer in a dropdown, Yes/No buttons or a text field
 
@@ -44,7 +44,7 @@ automates this.
 - **Reliable AI calls** – when Gemini is busy, JobFit waits longer before each new attempt (exponential backoff) and then switches to a second model
 - **Security** – XSS protection in the interface (`textContent` only), SSRF protection when reading links, API keys and personal details only in local files
 - **Works on a phone** – the layout adapts to small screens, and keyboard users see where the focus is
-- **Automated tests** – 116 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
+- **Automated tests** – 121 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
 
 ## Tech Stack
 
@@ -365,6 +365,22 @@ LinkedIn alert and "Chip Design Student" from the company. `job_key` builds a ke
 company and the title without the place, "(Hybrid)" and words like "Ltd" or "Israel"; the
 copy from the company's feed wins because it has the description and the score.
 
+### A score before there is a description
+
+Jobs from alert emails come with a title only, so they had "?" instead of a score and sat
+in the middle of "Best match". Now `title_estimate` guesses from the title: the skills named
+in it and the skills that kind of job usually asks for (`TITLE_AREAS` - "DevOps" means Linux,
+Docker, CI/CD...). It is shown as "~70%" in grey italics, and the real score replaces it once
+the job is analyzed. A title that says nothing ("Student Position") stays "?".
+
+### Matching the posting's words for ATS
+
+Many companies filter CVs with an ATS that searches for the posting's exact words. My CV
+says "Git", a posting says "version control" - a person sees the same skill, an ATS may not.
+The code finds such pairs with the synonyms list and tells the AI to use the posting's word
+in the profile, and the truthfulness check accepts it because the skill is in the CV. Skills
+that are not in the CV are shown as ✗ and never added.
+
 ### Preventing XSS in the interface
 
 Results were inserted into the page with `innerHTML`, so text from a job posting,
@@ -381,4 +397,4 @@ shown as plain text.
 - [x] Automatic job feed (Greenhouse, Lever, SmartRecruiters, Comeet, job alert emails) and a browser extension
 - [x] One-click "ready to apply", follow-up reminders and a simpler tabbed interface
 - [ ] Send a daily summary of new jobs by email
-- [ ] Deploy to the cloud
+- [ ] Deploy to the cloud

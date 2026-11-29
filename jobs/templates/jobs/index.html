@@ -90,6 +90,7 @@
             display: flex; gap: 14px; align-items: flex-start;
         }
         .job-fit { font-size: 22px; font-weight: bold; color: #2b4eff; min-width: 56px; }
+        .job-fit.guess { opacity: 0.7; font-style: italic; }
         .job-main { flex: 1; }
         .job-main a { font-weight: bold; color: #222; }
         .job-meta { color: #666; font-size: 13px; margin: 4px 0 8px; }
@@ -233,6 +234,7 @@
             <h2>Tailored CV</h2>
             <p class="hint">Check and edit the changes. Only skills that appear in your CV are allowed.</p>
             <p id="tailor-warnings" class="warning"></p>
+            <div id="tailor-ats"></div>
             <label class="hint">Title</label>
             <input id="tailor-title">
             <label class="hint">Professional profile</label>
@@ -457,10 +459,15 @@
         for (const job of visible) {
             const card = el("div", null, "job-card");
             const noDescription = !job.description;
-            const fit = el("div", job.fit_score !== null ? job.fit_score + "%" : noDescription ? "?" : "–",
-                           "job-fit " + fitClass(job.fit_score));
+            const guess = noDescription ? job.title_estimate : null;   // a guess from the title only
+            const fit = el("div", job.fit_score !== null ? job.fit_score + "%"
+                                : guess != null ? "~" + guess + "%"
+                                : noDescription ? "?" : "–",
+                           "job-fit " + fitClass(job.fit_score ?? guess) + (guess != null ? " guess" : ""));
             const skills = job.skills_found || [];
-            fit.title = noDescription
+            fit.title = guess != null
+                ? "A guess from the title only - open the job and analyze it with the JobFit extension for the real score"
+                : noDescription
                 ? "The email has only the title - open the job and analyze it with the JobFit extension"
                 : job.fit_score === null
                 ? "No technical skills found in this posting"
@@ -516,7 +523,8 @@
     // "Best match" order: the skills fit, minus a lot for each entry requirement you
     // don't meet (you probably can't apply), plus a little for a job in your city
     function matchScore(job) {
-        const fit = job.fit_score ?? 40;   // not analyzed yet: in the middle
+        // Not analyzed yet: the guess from the title, or the middle if the title says nothing
+        const fit = job.fit_score ?? (!job.description ? job.title_estimate : null) ?? 40;
         const failed = (job.eligibility || []).filter(check => !check.ok).length;
         const city = ((profileState.application_info || {}).city || "").trim().toLowerCase();
         const nearby = city && (job.location || "").toLowerCase().includes(city) ? 10 : 0;
@@ -836,6 +844,7 @@
         box.hidden = false;
         message.textContent = "✨ Tailoring your CV... (if the AI is busy this can take up to a minute)";
         document.getElementById("tailor-warnings").textContent = "";
+        document.getElementById("tailor-ats").textContent = "";
         document.getElementById("open-job").textContent = "";
         document.getElementById("tailor-title").value = "";
         document.getElementById("tailor-profile").value = "";
@@ -875,6 +884,7 @@
             warnings.unshift("Not in your CV - remove before downloading: " + data.unsupported_skills.join(", "));
         }
         document.getElementById("tailor-warnings").textContent = warnings.join(" ");
+        showAtsKeywords(data.ats_keywords || []);
 
         const skillsBox = document.getElementById("tailor-skills");
         skillsBox.textContent = "";
@@ -888,6 +898,26 @@
         message.textContent = "";
         box.scrollIntoView({ behavior: "smooth" });
     });
+
+    // Which of the posting's skill words are in the tailored CV, as ATS systems search for them
+    function showAtsKeywords(keywords) {
+        const box = document.getElementById("tailor-ats");
+        box.textContent = "";
+        if (!keywords.length) return;
+        const same = keywords.filter(k => k.status === "same").length;
+        box.appendChild(el("p", `ATS keywords: ${same} of the ${keywords.length} skill words in the posting are in your CV`, "hint"));
+        const line = el("div", null, "job-skills");
+        for (const k of keywords) {
+            const tag = k.status === "same" ? el("span", "✓ " + k.term, "tag have")
+                : k.status === "other_name" ? el("span", `⚠️ ${k.term} (your CV: ${k.cv_term})`, "tag")
+                : el("span", "✗ " + k.term, "tag missing");
+            tag.title = k.status === "same" ? "The CV uses the same words as the posting"
+                : k.status === "other_name" ? `You have it, but the CV calls it "${k.cv_term}" - an ATS may miss it. You can write "${k.term}" in the profile.`
+                : "Not in your CV, so it was not added (the CV stays truthful)";
+            line.appendChild(tag);
+        }
+        box.appendChild(line);
+    }
 
     async function downloadCv(format) {
         const response = await fetch("/api/tailor-cv/download/", {

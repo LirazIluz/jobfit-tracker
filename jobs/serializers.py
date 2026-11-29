@@ -1,7 +1,8 @@
 import re
 
 from rest_framework import serializers
-from .models import JobApplication, Profile, WatchedCompany, FoundJob
+from .models import JobApplication, Profile, WatchedCompany, FoundJob, get_my_skills
+from .analyzer import title_estimate
 from .cv_parser import normalize_skills
 from .eligibility import check_eligibility
 
@@ -144,6 +145,8 @@ class WatchedCompanySerializer(serializers.ModelSerializer):
 class FoundJobSerializer(serializers.ModelSerializer):
     # Entry requirements (graduation year, GPA...) compared with the profile - see eligibility.py
     eligibility = serializers.SerializerMethodField()
+    # A guess from the title for jobs without a description (no fit score yet)
+    title_estimate = serializers.SerializerMethodField()
 
     class Meta:
         model = FoundJob
@@ -154,6 +157,13 @@ class FoundJobSerializer(serializers.ModelSerializer):
         if "profile_info" not in self.context:  # read the profile once for the whole list
             self.context["profile_info"] = Profile.get_current().application_info
         return check_eligibility(job.description, self.context["profile_info"])
+
+    def get_title_estimate(self, job):
+        if job.fit_score is not None:
+            return None
+        if "my_skills" not in self.context:
+            self.context["my_skills"] = get_my_skills()
+        return title_estimate(job.title, self.context["my_skills"])
 
 
 class TailorCVSerializer(serializers.Serializer):
