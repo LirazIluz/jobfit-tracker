@@ -25,7 +25,8 @@ automates this.
 ### Decide
 - **CV upload** – upload your CV (PDF) and an LLM extracts your skills into a profile, which all the analyses use. You can fix the skills by hand. The PDF itself is not stored
 - **One "Analyze" button** – an LLM (Google Gemini) reads the posting, understands alternatives ("Java, C++, or C#") and nice-to-have skills, and writes a short fit summary. When the AI is not available it falls back to a regex analysis, so there is always an answer
-- **Fit score** – how many of the required skills you already have, calculated in code (not by the AI) so it is consistent
+- **Fit score** – how many of the required skills you already have, calculated in code (not by the AI) so it is consistent. Other names of a skill count too ("k8s" = Kubernetes, "version control" = Git)
+- **No duplicates** – the same job from two sources (a company's feed and a LinkedIn alert, or two alerts) is shown once, preferring the copy that has the description
 
 ### Apply
 - **🚀 Apply** – one button on every job: a tailored CV (PDF when Microsoft Word is installed, otherwise Word), the job saved as "Applied" with the date, and a link straight to the application form
@@ -43,7 +44,7 @@ automates this.
 - **Reliable AI calls** – when Gemini is busy, JobFit waits longer before each new attempt (exponential backoff) and then switches to a second model
 - **Security** – XSS protection in the interface (`textContent` only), SSRF protection when reading links, API keys and personal details only in local files
 - **Works on a phone** – the layout adapts to small screens, and keyboard users see where the focus is
-- **Automated tests** – 109 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
+- **Automated tests** – 116 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
 
 ## Tech Stack
 
@@ -350,6 +351,19 @@ compares them with the profile. A few details were less obvious:
 
 "Best match" sorting uses this too: each requirement I don't meet lowers the job a lot (I
 probably can't apply), and a job in my city gets a small bonus.
+
+### Skill synonyms and duplicates
+
+The AI decided by itself that "version control" means git - and once marked "git / gitlab"
+as missing although I know git. Now a fixed list in the code maps other names to one main
+name (`SKILL_SYNONYMS`), and both the regex analysis and the re-check of the AI's answer use
+it, so the result doesn't depend on the AI. Splitting alternatives by "/" also had a trap:
+"ci/cd" and "tcp/ip" are one skill, so the whole item is checked before its parts.
+
+With more sources, the same job arrived twice - "Chip Design Student - Yokneam" from a
+LinkedIn alert and "Chip Design Student" from the company. `job_key` builds a key from the
+company and the title without the place, "(Hybrid)" and words like "Ltd" or "Israel"; the
+copy from the company's feed wins because it has the description and the score.
 
 ### Preventing XSS in the interface
 

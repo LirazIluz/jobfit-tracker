@@ -3,7 +3,7 @@ from .models import JobApplication, Profile, WatchedCompany, FoundJob, get_my_sk
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser
-from .analyzer import find_location, find_job_type, find_skills, fit_score
+from .analyzer import find_location, find_job_type, find_skills, fit_score, has_skill
 from rest_framework import generics
 from .serializers import (
     JobApplicationSerializer, AnalyzeSerializer, ProfileSerializer, UploadCVSerializer,
@@ -43,7 +43,7 @@ def basic_analysis(text, my_skills):
     skills = find_skills(text)
     missing = []
     for skill in skills:
-        if skill not in my_skills:
+        if not has_skill(skill, my_skills):
             missing.append(skill)
 
     return {

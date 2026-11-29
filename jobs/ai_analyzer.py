@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import errors, types
 
-from .analyzer import MY_SKILLS
+from .analyzer import MY_SKILLS, has_skill
 
 load_dotenv()
 
@@ -72,14 +72,15 @@ def clean_skills(skills):
 
 def remove_skills_she_has(missing, my_skills):
     """The AI sometimes marks an item as missing although she has it, for example
-    "git / gitlab" when she knows git. The rule is checked again in code: an item
-    (or one of its alternatives, split by "/") that is in her skills is not missing.
+    "git / gitlab" or "version control" when she knows git. The rule is checked again
+    in code: an item, one of its alternatives (split by "/"), or another name of it
+    (see SKILL_SYNONYMS) that is in her skills is not missing.
     """
-    mine = {skill.strip().lower() for skill in my_skills}
     still_missing = []
     for item in missing:
-        alternatives = {part.strip().lower() for part in item.split("/")}
-        if not alternatives & mine:
+        # the whole item first: "ci/cd" and "tcp/ip" are one skill, not two alternatives
+        options = [item] + item.split("/")
+        if not any(has_skill(option, my_skills) for option in options if option.strip()):
             still_missing.append(item)
     return still_missing
 

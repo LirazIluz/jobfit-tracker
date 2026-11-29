@@ -33,6 +33,40 @@ MY_SKILLS = [
     "ci/cd", "pytest", "junit", "api", "assembly", "llm", "prompt engineering",
 ]
 
+# Other names for the same skill. The code (not the AI) decides that "k8s" is kubernetes
+# and that "version control" is git, so the result is the same every time.
+SKILL_SYNONYMS = {
+    "git": ["version control", "gitlab", "github", "bitbucket"],
+    "kubernetes": ["k8s"],
+    "javascript": ["js"],
+    "c++": ["cpp"],
+    "linux": ["unix"],
+    "oop": ["object-oriented", "object oriented"],
+    "rest": ["restful", "rest api"],
+    "multithreading": ["multi-threading", "concurrency"],
+    "networking": ["socket programming", "computer networks"],
+    "ci/cd": ["continuous integration", "ci pipelines"],
+    "test automation": ["automated testing", "automation testing"],
+    "testing": ["unit testing", "unit tests"],
+    "bash": ["shell scripting"],
+    "machine learning": ["ml"],
+    "llm": ["large language model", "llms"],
+    "aws": ["amazon web services"],
+}
+SYNONYM_TO_SKILL = {alias: skill for skill, aliases in SKILL_SYNONYMS.items() for alias in aliases}
+
+
+def canonical_skill(name):
+    """The main name of a skill: "K8s" -> "kubernetes", "Version Control" -> "git"."""
+    name = " ".join(name.lower().split())
+    return SYNONYM_TO_SKILL.get(name, name)
+
+
+def has_skill(skill, my_skills):
+    """True if the skill (or another name of it) is in my_skills."""
+    return canonical_skill(skill) in {canonical_skill(s) for s in my_skills}
+
+
 def find_location(text):
     """Return the first city from CITIES that appears in the text, or ""."""
     text_lower = text.lower()
@@ -59,10 +93,12 @@ def find_skills(text):
     text_lower = text.lower()
     found = []
     for skill in KNOWN_SKILLS:
-        plural = "s?" if len(skill) > 2 else ""
-        pattern = r"(?<![a-z0-9])" + re.escape(skill) + plural + r"(?![a-z0-9+#])"
-        if re.search(pattern, text_lower):
-            found.append(skill)
+        for name in [skill] + SKILL_SYNONYMS.get(skill, []):
+            plural = "s?" if len(name) > 2 else ""
+            pattern = r"(?<![a-z0-9])" + re.escape(name) + plural + r"(?![a-z0-9+#])"
+            if re.search(pattern, text_lower):
+                found.append(skill)  # always the main name
+                break
     return found
 
 
@@ -77,6 +113,6 @@ def fit_score(skills_found, my_skills=None):
         return 0
     count = 0
     for skill in skills_found:
-        if skill in my_skills:
+        if has_skill(skill, my_skills):
             count += 1
     return round(count / len(skills_found) * 100)
