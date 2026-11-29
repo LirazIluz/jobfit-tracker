@@ -191,7 +191,7 @@
             <input type="text" id="city-filter" placeholder="e.g. Haifa, Beer Sheva (empty = all)">
             <label class="hint" for="sort-jobs">Sort:</label>
             <select id="sort-jobs">
-                <option value="fit">Best fit</option>
+                <option value="fit">Best match</option>
                 <option value="newest">Newest</option>
             </select>
             <label class="hint"><input type="checkbox" id="only-new">Only new</label>
@@ -291,7 +291,8 @@
         </div>
         <div class="box">
             <h2>Details for application forms</h2>
-            <p class="hint">The browser extension fills these in application forms ("✍️ Fill application form").
+            <p class="hint">The browser extension fills these in application forms ("✍️ Fill application form"),
+               and JobFit compares them with each job's requirements (graduation, GPA, year of study, days a week).
                They are saved only in your local database - not in the code and not on GitHub.</p>
             <div class="form-grid" id="application-fields"></div>
             <button id="save-info-btn">Save details</button>
@@ -438,7 +439,7 @@
         if (sortBy === "newest") {
             visible.sort((a, b) => (b.found_at || "").localeCompare(a.found_at || ""));
         } else {
-            visible.sort((a, b) => (b.fit_score ?? -1) - (a.fit_score ?? -1));
+            visible.sort((a, b) => matchScore(b) - matchScore(a));
         }
 
         const newCount = foundJobs.filter(job => !job.seen).length;
@@ -479,6 +480,7 @@
                                         job.origin ? "via " + job.origin : ""]
                 .filter(x => x).join(" · "), "job-meta"));
 
+            if (job.eligibility && job.eligibility.length) main.appendChild(eligibilityTags(job.eligibility));
             if (skills.length) {
                 const skillsLine = el("div", null, "job-skills");
                 const missing = (job.skills_missing || []).map(x => x.toLowerCase());
@@ -509,6 +511,24 @@
             card.appendChild(main);
             list.appendChild(card);
         }
+    }
+
+    // "Best match" order: the skills fit, minus a lot for each entry requirement you
+    // don't meet (you probably can't apply), plus a little for a job in your city
+    function matchScore(job) {
+        const fit = job.fit_score ?? 40;   // not analyzed yet: in the middle
+        const failed = (job.eligibility || []).filter(check => !check.ok).length;
+        const city = ((profileState.application_info || {}).city || "").trim().toLowerCase();
+        const nearby = city && (job.location || "").toLowerCase().includes(city) ? 10 : 0;
+        return fit - 40 * failed + nearby;
+    }
+
+    function eligibilityTags(checks) {
+        const line = el("div", null, "job-skills");
+        for (const check of checks || []) {
+            line.appendChild(el("span", (check.ok ? "✓ " : "⚠️ ") + check.text, "tag " + (check.ok ? "have" : "missing")));
+        }
+        return line;
     }
 
     // What to do when there are no jobs yet - three ways to get some
@@ -574,6 +594,7 @@
             lastAnalysis = {
                 source: "feed", fit_score: job.fit_score, location: job.location, job_type: job.job_type,
                 required_skills: job.skills_found, skills_missing: job.skills_missing,
+                eligibility: job.eligibility,
             };
             lastAnalyzedText = text;
             showAnalysis(lastAnalysis);
@@ -720,6 +741,12 @@
             : data.source === "feed" ? "Quick check from the job feed (keyword matching). Click \"Analyze\" for a detailed AI analysis."
             : "Basic analysis (keyword matching - the AI is not available right now)", "hint"));
         resultDiv.appendChild(el("p", `📍 ${data.location || "Unknown"}   💼 ${data.job_type || "Unknown"}`));
+        if (data.eligibility && data.eligibility.length) {
+            const p = el("p");
+            p.appendChild(el("b", "Requirements: "));
+            p.appendChild(eligibilityTags(data.eligibility));
+            resultDiv.appendChild(p);
+        }
         addTags(resultDiv, "Required:", data.required_skills || [], data.skills_missing, "have");
         if (ai) addTags(resultDiv, "Nice to have:", data.nice_to_have || [], data.nice_missing, "nice");
         if (data.summary) resultDiv.appendChild(el("p", data.summary, "summary"));
@@ -1143,6 +1170,7 @@
         ["university", "University", "e.g. Tel Aviv University"],
         ["degree", "Degree", "e.g. B.Sc. Computer Science"], ["graduation", "Expected graduation", "e.g. June 2027"],
         ["gpa", "GPA", "e.g. 88"], ["availability", "Availability", "e.g. 2-3 days a week"],
+        ["year_of_study", "Year of study", "e.g. 3"],
     ];
     for (const [key, label, example] of APPLICATION_FIELDS) {
         const wrapper = el("div");

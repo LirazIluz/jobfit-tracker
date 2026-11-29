@@ -17,7 +17,8 @@ automates this.
 - **Today** – the first thing you see: how many new jobs arrived, upcoming interviews and other next steps, applications waiting 14+ days for an answer (time for a follow-up email) and saved jobs you haven't applied to yet
 - **Automatic job feed** – follow companies that publish their jobs on Greenhouse, Lever, SmartRecruiters or Comeet (for example Mobileye on Lever). "Find new jobs" fetches their open positions through the public job-board APIs and keeps only student/intern roles in tech (marketing, PR, HR and finance student jobs are skipped). Jobs that the company stopped publishing are marked as closed and removed. Can also run as a command: `python manage.py fetch_jobs`
 - **Job alert emails** – LinkedIn and Workday sites (NVIDIA, Intel) don't allow reading their jobs, but they send job alerts by email. JobFit reads those emails (read-only, only from known alert senders) and adds the student jobs to the feed
-- **Clear job cards** – fit score in color (green / orange / grey), the skills you have and the ones you're missing, when the job was found, sort by best fit or newest, a city filter, an "Only tech" filter and "NEW" marks
+- **Entry requirements check** – finds requirements like "graduation by 2027 – a must", "at least 3 semesters left", "GPA 85+", "3rd–5th semester", "3 days a week" or "B.Sc. in Electrical Engineering" in the posting and compares them with your profile: ✓ when you meet them, ⚠️ when you don't (for example "graduation by 2027 required (yours: 2028)")
+- **Clear job cards** – fit score in color (green / orange / grey), the requirements check, the skills you have and the ones you're missing, when the job was found, sort by best match (skills fit, requirements you don't meet, your city) or newest, a city filter, an "Only tech" filter and "NEW" marks
 - **Job from a link** – paste a link instead of the text: Lever, Greenhouse and SmartRecruiters links are read through their APIs, other career pages through the JobPosting data they publish for Google. Sites that don't allow it (LinkedIn, Workday) get a message to use the extension
 - **Browser extension** – on any job page (LinkedIn, NVIDIA, Intel, company sites), one click analyzes the page and saves the job
 
@@ -42,7 +43,7 @@ automates this.
 - **Reliable AI calls** – when Gemini is busy, JobFit waits longer before each new attempt (exponential backoff) and then switches to a second model
 - **Security** – XSS protection in the interface (`textContent` only), SSRF protection when reading links, API keys and personal details only in local files
 - **Works on a phone** – the layout adapts to small screens, and keyboard users see where the focus is
-- **Automated tests** – 100 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
+- **Automated tests** – 109 tests with pytest (analyzer, API, CV upload, AI fallback and retries, job feed, closed jobs, job links, application details, CV tailoring and the apply flow), run on every push with GitHub Actions
 
 ## Tech Stack
 
@@ -331,6 +332,24 @@ Comeet (used by many Israeli companies) has a careers API, but it is meant for e
 own website and needs the company's token. Instead, JobFit reads the company's public Comeet
 careers page, which holds the open positions as JSON (`COMPANY_POSITIONS_DATA`).
 `json.JSONDecoder().raw_decode` reads exactly that one value from the middle of the script.
+
+### Checking entry requirements, not only skills
+
+A job can be a perfect skills match and still rule me out: "graduation date September '27 -
+a must" when I graduate in 2028. `eligibility.py` finds these requirements with regular
+expressions (GPA, graduation year, semesters left, year of study, days a week, degree) and
+compares them with the profile. A few details were less obvious:
+
+- "Semesters left" and "current semester" are calculated from the graduation date and the
+  year of study, because they change over time - a fixed number in the profile would be wrong
+  half a year later.
+- "graduation by 2027" and "graduation 2027 or later" mean opposite things, so the words
+  around the year decide the direction of the check.
+- A requirement that is not in the posting, or a detail missing from the profile, gives no
+  result at all. Saying nothing is better than a wrong ✓.
+
+"Best match" sorting uses this too: each requirement I don't meet lowers the job a lot (I
+probably can't apply), and a job in my city gets a small bonus.
 
 ### Preventing XSS in the interface
 

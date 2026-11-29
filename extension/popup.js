@@ -20,20 +20,35 @@ function readPage() {
             .forEach(node => node.append("\n"));
         text = copy.textContent.replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
     }
-    return { text: text, title: document.title, url: location.href };
+    return { text: text, title: document.title, url: location.href };  // cleaned in the popup
 }
 
 // Guess the job title and the company from the page title.
 // Lever: "Mobileye - Algorithm Developer Student"
 // Greenhouse: "Job Application for Software Student at Augury"
+// LinkedIn: "(3) FY27 Intern - Camera Algorithm Intern | Qualcomm | LinkedIn"
 function guessTitleAndCompany(pageTitle, url) {
+    pageTitle = pageTitle.replace(/^\(\d+\)\s*/, "");  // "(3) " = unread notifications
     const greenhouse = pageTitle.match(/^Job Application for (.+) at (.+)$/i);
     if (greenhouse) return { title: greenhouse[1].trim(), company: greenhouse[2].trim() };
-    const parts = pageTitle.split(/\s[|\-–]\s/).map(p => p.trim()).filter(p => p);
-    if (/(^|\.)lever\.co$/.test(new URL(url).hostname) && parts.length >= 2) {
+    const host = new URL(url).hostname;
+    // "|" separates the parts more surely than "-", which is often inside the job title
+    const bars = pageTitle.split(/\s\|\s/).map(p => p.trim()).filter(p => p);
+    if (/(^|\.)linkedin\.com$/.test(host) && bars.length >= 2) {
+        return { title: bars[0], company: bars[1] === "LinkedIn" ? "" : bars[1] };
+    }
+    const parts = bars.length >= 2 ? bars : pageTitle.split(/\s[\-–]\s/).map(p => p.trim()).filter(p => p);
+    if (/(^|\.)lever\.co$/.test(host) && parts.length >= 2) {
         return { company: parts[0], title: parts.slice(1).join(" - ") };
     }
     return { title: parts[0] || "", company: "" };  // other sites: usually "Title | Company site"
+}
+
+// The same LinkedIn job has many links (with tracking); keep one, like the email alerts do
+function cleanJobUrl(url) {
+    const linkedin = url.match(/linkedin\.com\/(?:comm\/)?jobs\/view\/(\d+)/) ||
+        url.match(/linkedin\.com\/jobs\/.*[?&]currentJobId=(\d+)/);
+    return linkedin ? `https://www.linkedin.com/jobs/view/${linkedin[1]}/` : url;
 }
 
 function addParagraph(parent, text, className) {
@@ -74,7 +89,7 @@ async function analyzeCurrentPage() {
     }
 
     pageText = page.text.slice(0, MAX_CHARS);
-    pageUrl = page.url;
+    pageUrl = cleanJobUrl(page.url);
     const guess = guessTitleAndCompany(page.title, page.url);
     document.getElementById("title").value = guess.title;
     document.getElementById("company").value = guess.company;
@@ -102,6 +117,17 @@ async function analyzeCurrentPage() {
     addParagraph(resultDiv, `${data.fit_score}% fit` + (ai ? " ✨" : ""), "score");
     addParagraph(resultDiv, ai ? "AI analysis" : "Basic analysis (the AI is not available)", "hint");
     addParagraph(resultDiv, `📍 ${data.location || "Unknown"}   💼 ${data.job_type || "Unknown"}`);
+    if (data.eligibility && data.eligibility.length) {
+        const p = document.createElement("p");
+        p.textContent = "Requirements: ";
+        for (const check of data.eligibility) {
+            const tag = document.createElement("span");
+            tag.className = "tag " + (check.ok ? "have" : "missing");
+            tag.textContent = (check.ok ? "✓ " : "⚠️ ") + check.text;
+            p.appendChild(tag);
+        }
+        resultDiv.appendChild(p);
+    }
     addTags(resultDiv, "Required:", data.required_skills || [], data.skills_missing, "have");
     if (ai) addTags(resultDiv, "Nice to have:", data.nice_to_have || [], data.nice_missing, "nice");
     if (data.summary) addParagraph(resultDiv, data.summary, "hint");
