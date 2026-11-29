@@ -18,6 +18,8 @@ class Profile(models.Model):
     # Details for filling application forms (name, email, phone, LinkedIn...).
     # Stored only in the local database, never in the code or on GitHub.
     application_info = models.JSONField(default=dict, blank=True)
+    # Answers to questions that repeat in forms: [{"question": "family member", "answer": "No"}]
+    saved_answers = models.JSONField(default=list, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     @classmethod

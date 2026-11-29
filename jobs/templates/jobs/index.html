@@ -68,6 +68,8 @@
 
         .box { background: #f4f6fb; padding: 16px; border-radius: 8px; margin-bottom: 20px; }
         .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+        .answer-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: start; }
+        .answer-row input { margin-bottom: 8px; }
         .hint { color: #666; font-size: 13px; }
         .warning { color: #a51c1c; font-weight: bold; }
         .score { font-size: 28px; font-weight: bold; color: #2b4eff; margin: 16px 0 4px; }
@@ -152,7 +154,7 @@
             .row select, .row button { width: 100%; }
             .job-card { gap: 10px; padding: 10px; }
             .job-fit { font-size: 18px; min-width: 42px; }
-            .form-grid { grid-template-columns: 1fr; }
+            .form-grid, .answer-row { grid-template-columns: 1fr; }
             th, td { padding: 8px 6px; font-size: 13px; }
         }
     </style>
@@ -293,6 +295,17 @@
             <div class="form-grid" id="application-fields"></div>
             <button id="save-info-btn">Save details</button>
             <p id="info-message"></p>
+        </div>
+        <div class="box">
+            <h2>Saved answers</h2>
+            <p class="hint">Answers to questions that repeat in application forms. When a question contains
+               the words you wrote, the extension chooses your answer - in a list, Yes/No buttons or a text field.
+               Check them for each company (for example, a family member who works there).</p>
+            <div id="answers-list"></div>
+            <button id="add-answer-btn" class="light">+ Add answer</button>
+            <button id="common-answers-btn" class="light">+ Common questions</button>
+            <button id="save-answers-btn">Save answers</button>
+            <p id="answers-message" aria-live="polite"></p>
         </div>
     </section>
 </div>
@@ -1128,6 +1141,71 @@
         document.getElementById("application-fields").appendChild(wrapper);
     }
 
+    // ---------- saved answers ----------
+    const COMMON_QUESTIONS = [
+        "family member", "eligible to work", "visa sponsorship", "how did you hear", "notice period",
+    ];
+
+    function addAnswerRow(question, answer) {
+        const row = el("div", null, "answer-row");
+        const q = el("input");
+        q.type = "text";
+        q.className = "answer-question";
+        q.placeholder = "Words from the question, e.g. family member";
+        q.setAttribute("aria-label", "Words from the question");
+        q.value = question || "";
+        const a = el("input");
+        a.type = "text";
+        a.className = "answer-text";
+        a.placeholder = "Your answer, e.g. No";
+        a.setAttribute("aria-label", "Your answer");
+        a.value = answer || "";
+        const remove = makeButton("✕", () => row.remove(), "delete-btn");
+        remove.setAttribute("aria-label", "Remove this answer");
+        row.append(q, a, remove);
+        document.getElementById("answers-list").appendChild(row);
+        return a;
+    }
+
+    function showSavedAnswers(answers) {
+        document.getElementById("answers-list").textContent = "";
+        for (const item of answers || []) addAnswerRow(item.question, item.answer);
+        if (!answers || answers.length === 0) addAnswerRow();
+    }
+
+    document.getElementById("add-answer-btn").addEventListener("click", () => addAnswerRow().focus());
+    document.getElementById("common-answers-btn").addEventListener("click", () => {
+        const existing = [...document.querySelectorAll(".answer-question")].map(q => q.value.trim().toLowerCase());
+        let first = null;
+        for (const question of COMMON_QUESTIONS) {
+            if (existing.includes(question)) continue;
+            const answerInput = addAnswerRow(question, "");   // the answer is yours to fill
+            first = first || answerInput;
+        }
+        if (first) first.focus();
+    });
+
+    document.getElementById("save-answers-btn").addEventListener("click", async () => {
+        const rows = [...document.querySelectorAll(".answer-row")].map(row => ({
+            question: row.querySelector(".answer-question").value.trim(),
+            answer: row.querySelector(".answer-text").value.trim(),
+        }));
+        // A question you didn't answer yet is not saved (the extension wouldn't know what to choose)
+        const answers = rows.filter(row => row.answer);
+        const skipped = rows.filter(row => row.question && !row.answer).length;
+        const response = await fetch("/api/profile/", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ saved_answers: answers }),
+        });
+        const data = await getJson(response);
+        document.getElementById("answers-message").textContent = response.ok
+            ? `Saved ${data.saved_answers.length} answers.` +
+              (skipped ? ` ${skipped} question${skipped > 1 ? "s" : ""} without an answer ${skipped > 1 ? "were" : "was"} not saved.` : "")
+            : "Error: " + errorText(data);
+        if (response.ok) showSavedAnswers(data.saved_answers);
+    });
+
     function showApplicationInfo(info) {
         for (const [key] of APPLICATION_FIELDS) {
             document.getElementById("info-" + key).value = (info || {})[key] || "";
@@ -1162,6 +1240,7 @@
         document.getElementById("template-message").textContent =
             profile.cv_template_name ? `Template: ${profile.cv_template_name}` : "No Word template yet.";
         if (profile.application_info) showApplicationInfo(profile.application_info);
+        if (profile.saved_answers) showSavedAnswers(profile.saved_answers);
         updateChecklist();
     }
 
